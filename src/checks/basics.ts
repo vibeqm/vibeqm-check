@@ -170,11 +170,22 @@ export function peerReview(root: string): CheckResult {
   // Push-review records: a hook reviews the outgoing range and writes the
   // record, so a passing one counts without a trailer; hash → reviewing company.
   const pushPassed = new Map<string, string>();
+  // A blocking finding is not a veto (VQM_SPEC §4 rule 6, DEC-180): a BLOCK record counts
+  // when the owner's overrule, a row in a committed reviews/push/OVERRULED.md, names it.
+  const overruleText = files.filter((f) => /(^|\/)reviews\/push\/OVERRULED\.md$/.test(f)).map((f) => read(root, f)).join("\n");
+  const overruledRow = (f: string) => {
+    const name = f.split("/").pop() ?? f;
+    return overruleText.split("\n").some((l) => l.startsWith("|") && l.includes(name));
+  };
+  let overruledCount = 0;
   for (const f of reviewFiles) {
     const text = read(root, f);
     const push = text.match(/push review · ([0-9a-f]{7,40})\.\.([0-9a-f]{7,40})/);
     const model = text.match(/model: ([^·\n]+)/)?.[1] ?? "";
-    if (push && vendorOf(model) && /VERDICT:\s*PASS\s*$/.test(text.trimEnd())) {
+    const passed = /VERDICT:\s*PASS\s*$/.test(text.trimEnd());
+    const overruled = !passed && /VERDICT:\s*BLOCK\s*$/.test(text.trimEnd()) && overruledRow(f);
+    if (overruled) overruledCount++;
+    if (push && vendorOf(model) && (passed || overruled)) {
       for (const h of (git(root, ["rev-list", `${push[1]}..${push[2]}`]) ?? "").split("\n").filter(Boolean)) pushPassed.set(h, vendorOf(model) as string);
     }
     for (const m of text.matchAll(/\b([0-9a-f]{7,40})\.\.\.?([0-9a-f]{7,40})\b/g)) {
@@ -239,7 +250,8 @@ export function peerReview(root: string): CheckResult {
   const first = commits[startAt];
   const since = commits.slice(0, startAt + 1).filter((c) => !c.recordsOnly && due(c));
   const waiting = commits.slice(0, startAt + 1).filter((c) => !c.recordsOnly && !due(c) && !c.reviewed).length;
-  const head = `since review began (${first.short}, ${first.date})${restart}, ${since.length} of ${since.length} pushed changes were covered by a review${waiting ? ` (${waiting} not pushed yet, due at the next push)` : ""}`;
+  const over = overruledCount ? `; ${overruledCount} blocking review${overruledCount > 1 ? "s" : ""} overruled by the owner as a false positive (reviews/push/OVERRULED.md; whether each overrule holds up is a judgment question)` : "";
+  const head = `since review began (${first.short}, ${first.date})${restart}, ${since.length} of ${since.length} pushed changes were covered by a review${waiting ? ` (${waiting} not pushed yet, due at the next push)` : ""}${over}`;
   if (since.length < MIN_SINCE) {
     // Review is set up and every pushed change since has one: the gate is in place
     // and counts once 10 reviewed changes have followed adoption (ASSESSOR §2, DEC-087, DEC-166).
