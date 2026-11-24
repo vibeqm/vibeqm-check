@@ -31,10 +31,11 @@ answers to both names.
 ## Read-only and private
 
 - **It changes nothing on its own.** The tool reads the repository and its git
-  history; it writes no files, commits, settings or hooks. There are two
-  exceptions, both only when you ask: a report you request with `--out`, written
-  where you say, and the template files `vibeqm-check init` creates after you
-  confirm the list. Neither ever overwrites an existing file, and neither commits.
+  history; it writes no files, commits, settings or hooks. There are three
+  exceptions, all only when you ask: a report you request with `--out`, written
+  where you say; the template files `vibeqm-check init` creates after you
+  confirm the list; and `VibeQM/metrics/NUMBERS.md`, written by `vibeqm-check
+  numbers`. None overwrites a file it didn't write, and none commits.
 - **It sends nothing to us.** There is no account, no telemetry and no server of ours
   involved: the checks run on your machine, and the report is printed there.
 - **The one outside call is optional and yours.** If the GitHub CLI (`gh`) is logged
@@ -112,6 +113,32 @@ reviewed. After 10 changes, all of them reviewed, the check reads **Met**: the c
 looks for a habit of peer review, not a setup (one reviewed push shows the review
 exists; ten in a row show it happens every time). Any change
 since then without a review reads **Not met**.
+
+## The numbers, with the commits behind them
+
+```bash
+npx vibeqm-check numbers        # writes VibeQM/metrics/NUMBERS.md
+npx vibeqm-check numbers --print
+```
+
+Counts what the repository's own records show, and links every number to the commits
+and records behind it:
+
+- pushes reviewed by an AI peer, pushes the review blocked, and what became of each
+  block: **fixed** (the commits that fixed it, then the passing review), **overruled**
+  by the owner as a false positive (the row in `reviews/push/OVERRULED.md`), or still
+  open;
+- every finding the reviews raised (security, correctness, questions), the ones that
+  stopped a push and the recommendations in pushes that passed, each with its text;
+- for each review, which model wrote the change (`Model:` or `Co-Authored-By:`
+  trailers) and which model reviewed it, and a table of who wrote, who caught;
+- CI runs that failed, with the run and the commit (with `gh` logged in), and commits
+  the local checks refused, from `VibeQM/metrics/CHECK_FAILURES.tsv`: the pre-commit
+  hook `init` writes adds a row there on every refusal;
+- the same numbers month by month.
+
+What the repository doesn't record is shown as not recorded, never estimated. Commit
+the file and it reads on GitHub with working links; run it again to refresh it.
 
 ## Proof for what the tool can't see
 

@@ -3,5 +3,16 @@
 # Enable it once per clone:  git config core.hooksPath .githooks
 # It exits non-zero on failure, so a bad change is refused. Keep it fast; CI runs
 # the full set. `git commit --no-verify` is denied in .claude/settings.json.
-set -e
-<the command that runs this project's tests and linter>
+# Every refusal adds a row to VibeQM/metrics/CHECK_FAILURES.tsv (commit it with your
+# next change): `vibeqm-check numbers` counts the checks that failed from it.
+root=$(git rev-parse --show-toplevel) || exit 1
+cd "$root" || exit 1
+refused() {
+  f=VibeQM/metrics/CHECK_FAILURES.tsv
+  mkdir -p VibeQM/metrics
+  [ -f "$f" ] || printf 'date\tcheck\tfiles\n' >"$f"
+  printf '%s\t%s\t%s\n' "$(date -u +%Y-%m-%dT%H:%MZ)" "$1" "$(git diff --cached --name-only | head -5 | tr '\n' ' ')" >>"$f"
+  echo "✗ $1 failed: commit refused (logged in $f)."
+  exit 1
+}
+<the command that runs this project's tests and linter> || refused "tests and linter"

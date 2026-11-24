@@ -145,7 +145,7 @@ const VENDORS: [RegExp, string][] = [
   [/kimi|moonshot/i, "Moonshot"],
   [/\bphi-?\d|microsoft/i, "Microsoft"],
 ];
-const vendorOf = (s: string) => VENDORS.find(([re]) => re.test(s))?.[1];
+export const vendorOf = (s: string) => VENDORS.find(([re]) => re.test(s))?.[1];
 const REVIEW_PATH = /(^|\/)reviews?\/.+\.(md|txt)$/i;
 const MIN_SINCE = 10; // changes after adoption before review coverage counts (framework v0.4.9, DEC-166: was 20)
 
