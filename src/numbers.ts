@@ -228,14 +228,18 @@ export function collect(root: string): Numbers {
 // --- the Markdown report ------------------------------------------------------------
 
 const LABEL: Record<Kind, string> = { security: "Security", correctness: "Correctness", question: "Question", other: "Other" };
-/** Text from a record is shown, never run as HTML: < outside code spans is escaped,
- * and a backtick with no partner opens no code span. */
-export const safe = (s: string) =>
-  s
-    .split("`")
-    .map((part, i, all) => (i % 2 && i < all.length - 1 ? part : part.replace(/</g, "&lt;")))
-    .join("`")
-    .replace(/\|/g, "\\|");
+/** Text from a record is shown, never run as HTML: < outside code spans is escaped. A
+ * code span opens and closes with the same number of backticks, none of them escaped. */
+export const safe = (s: string) => {
+  const esc = (x: string) => x.replace(/</g, "&lt;");
+  let out = "";
+  let at = 0;
+  for (const m of s.matchAll(/(?<![`\\])(`+)(?!`)[\s\S]*?(?<!`)\1(?!`)/g)) {
+    out += esc(s.slice(at, m.index)) + m[0];
+    at = m.index + m[0].length;
+  }
+  return (out + esc(s.slice(at))).replace(/\|/g, "\\|");
+};
 const plural = (n: number, one: string, many = `${one}s`) => `${n} ${n === 1 ? one : many}`;
 const pct = (a: number, b: number) => (b ? `${Math.round((100 * a) / b)}%` : "—");
 
@@ -248,11 +252,11 @@ export function numbersMarkdown(root: string, n: Numbers, date: string): string 
   };
   const rec = (f: string) => `[${f.split("/").pop()}](${FROM_FILE}${f.split("/").map(encodeURIComponent).join("/")})`;
   const { events } = n;
+  const judged = events.filter((e) => e.verdict !== "none"); // a record with no verdict is not a review
   const blocks = events.filter((e) => e.verdict === "BLOCK");
   const count = (k: string) => blocks.filter((e) => e.outcome?.kind === k).length;
-  const findings = events.flatMap((e) => e.findings.map((f) => ({ ...f, e })));
+  const findings = judged.flatMap((e) => e.findings.map((f) => ({ ...f, e })));
   const byKind = (list: typeof findings, k: Kind) => list.filter((f) => f.kind === k).length;
-  const judged = events.filter((e) => e.verdict !== "none"); // a record with no verdict is not a review
   const reviewed = new Set(judged.flatMap((e) => e.commits.map((x) => x.hash)));
   const months = [...new Set(events.map((e) => e.when.slice(0, 7)).concat((n.runs ?? []).map((r) => r.date.slice(0, 7))))].filter(Boolean).sort().reverse();
   const failedRuns = (n.runs ?? []).filter((r) => r.conclusion === "failure");

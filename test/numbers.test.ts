@@ -154,10 +154,14 @@ test("merges, other branches and records without a verdict are not counted as ch
   assert.match(md, /Commits with the writing model recorded \| 0 of 3 \|/, "first, side and third: no merge, no other branch, no record commit");
   assert.match(md, /Pushes reviewed by an AI peer \| 0 \|/, "a record with no verdict is not a review");
   assert.match(md, /recommendations in passed pushes \| 0 \|/);
+  assert.match(md, /Findings raised by the reviews \| 0 \|/);
 });
 
 test("text from a record never becomes HTML, a lone backtick included", () => {
   assert.equal(safe("a <b> `<c>` <d>"), "a &lt;b> `<c>` &lt;d>");
   assert.equal(safe("a ` <img src=x>"), "a ` &lt;img src=x>");
+  assert.equal(safe("` <img>``"), "` &lt;img>``", "one backtick does not pair with two");
+  assert.equal(safe("\\` <img> `x"), "\\` &lt;img> `x", "an escaped backtick opens nothing");
+  assert.equal(safe("``a ` <b>`` <i>"), "``a ` <b>`` &lt;i>");
   assert.equal(safe("x | y"), "x \\| y");
 });
