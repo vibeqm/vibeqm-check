@@ -126,8 +126,8 @@ and records behind it:
 
 - pushes reviewed by an AI peer, pushes the review blocked, and what became of each
   block: **fixed** (the commits that fixed it, then the passing review), **overruled**
-  by the owner as a false positive (the row in `reviews/push/OVERRULED.md`), or still
-  open;
+  by the owner as a false positive (the row in `reviews/push/OVERRULED.md`), **passed when asked
+  again, unchanged** (neither a fix nor an overrule), or still open;
 - every finding the reviews raised (security, correctness, questions), the ones that
   stopped a push and the recommendations in pushes that passed, each with its text;
 - for each review, which model wrote the change (`Model:` or `Co-Authored-By:`

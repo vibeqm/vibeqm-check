@@ -228,11 +228,12 @@ export function collect(root: string): Numbers {
 // --- the Markdown report ------------------------------------------------------------
 
 const LABEL: Record<Kind, string> = { security: "Security", correctness: "Correctness", question: "Question", other: "Other" };
-/** Text from a record is shown, never run as HTML: < outside code spans is escaped. */
-const safe = (s: string) =>
+/** Text from a record is shown, never run as HTML: < outside code spans is escaped,
+ * and a backtick with no partner opens no code span. */
+export const safe = (s: string) =>
   s
     .split("`")
-    .map((part, i) => (i % 2 ? part : part.replace(/</g, "&lt;")))
+    .map((part, i, all) => (i % 2 && i < all.length - 1 ? part : part.replace(/</g, "&lt;")))
     .join("`")
     .replace(/\|/g, "\\|");
 const plural = (n: number, one: string, many = `${one}s`) => `${n} ${n === 1 ? one : many}`;
@@ -251,9 +252,12 @@ export function numbersMarkdown(root: string, n: Numbers, date: string): string 
   const count = (k: string) => blocks.filter((e) => e.outcome?.kind === k).length;
   const findings = events.flatMap((e) => e.findings.map((f) => ({ ...f, e })));
   const byKind = (list: typeof findings, k: Kind) => list.filter((f) => f.kind === k).length;
-  const reviewed = new Set(events.filter((e) => e.verdict !== "none").flatMap((e) => e.commits.map((x) => x.hash)));
+  const judged = events.filter((e) => e.verdict !== "none"); // a record with no verdict is not a review
+  const reviewed = new Set(judged.flatMap((e) => e.commits.map((x) => x.hash)));
   const months = [...new Set(events.map((e) => e.when.slice(0, 7)).concat((n.runs ?? []).map((r) => r.date.slice(0, 7))))].filter(Boolean).sort().reverse();
   const failedRuns = (n.runs ?? []).filter((r) => r.conclusion === "failure");
+
+  const merges = new Set((git(root, ["rev-list", "--merges", "HEAD"]) ?? "").split("\n").filter(Boolean));
 
   const L: string[] = [];
   L.push(MARKER, "", "# The numbers", "");
@@ -263,8 +267,8 @@ export function numbersMarkdown(root: string, n: Numbers, date: string): string 
   );
 
   L.push("## At a glance", "", "| What | Number | |", "|:--|--:|:--|");
-  L.push(`| Pushes reviewed by an AI peer | ${events.length} | ${plural(reviewed.size, "commit")} covered; reviewers: ${[...new Set(events.map((e) => e.reviewer))].join(", ") || "—"} |`);
-  L.push(`| Pushes blocked by the review | ${blocks.length} | ${pct(blocks.length, events.length)} of reviewed pushes; [the list](#pushes-the-review-blocked) |`);
+  L.push(`| Pushes reviewed by an AI peer | ${judged.length} | ${plural(reviewed.size, "commit")} covered; reviewers: ${safe([...new Set(judged.map((e) => e.reviewer))].join(", ")) || "—"} |`);
+  L.push(`| Pushes blocked by the review | ${blocks.length} | ${pct(blocks.length, judged.length)} of reviewed pushes; [the list](#pushes-the-review-blocked) |`);
   L.push(`| … fixed, then passed | ${count("fixed")} | the finding was right and the change was corrected |`);
   L.push(`| … overruled as a false positive | ${count("overruled")} | the owner's decision, on record in \`reviews/push/OVERRULED.md\` |`);
   if (count("asked-again")) L.push(`| … passed when asked again, unchanged | ${count("asked-again")} | not a fix and not an overrule: a second asking is not a review |`);
@@ -272,8 +276,10 @@ export function numbersMarkdown(root: string, n: Numbers, date: string): string 
   L.push(`| Findings raised by the reviews | ${findings.length} | ${byKind(findings, "security")} security, ${byKind(findings, "correctness")} correctness, ${plural(byKind(findings, "question"), "question")}${byKind(findings, "other") ? `, ${byKind(findings, "other")} other` : ""} |`);
   const inBlocks = findings.filter((f) => f.e.verdict === "BLOCK");
   L.push(`| … in blocked pushes | ${inBlocks.length} | the ones that stopped a push |`);
-  L.push(`| … recommendations in passed pushes | ${findings.length - inBlocks.length} | the push went ahead; [the list](#recommendations-in-passed-pushes) |`);
-  const work = [...n.commits.values()].filter((x) => !x.recordsOnly);
+  L.push(`| … recommendations in passed pushes | ${findings.filter((f) => f.e.verdict === "PASS").length} | the push went ahead; [the list](#recommendations-in-passed-pushes) |`);
+  // A change is a commit on this branch, merge commits left out (VQM_SPEC); n.commits also holds other branches.
+  const changes = new Set(revList(root, "HEAD").filter((h) => !merges.has(h)));
+  const work = [...n.commits.values()].filter((x) => !x.recordsOnly && changes.has(x.hash));
   const withModel = work.filter((x) => !/no model recorded/.test(x.writer));
   L.push(`| Commits with the writing model recorded | ${withModel.length} of ${work.length} | ${pct(withModel.length, work.length)}, from \`Model:\` or \`Co-Authored-By:\` trailers; commits that only add review records are not counted |`);
   if (n.runs?.length) L.push(`| CI runs that failed (default branch) | ${failedRuns.length} of ${n.runs.length} | [the list](#checks-that-failed) |`);
@@ -359,7 +365,7 @@ export function numbersMarkdown(root: string, n: Numbers, date: string): string 
   if (!blocks.length) L.push("None.", "");
   for (const e of [...blocks].reverse()) L.push(...detail(e));
 
-  const recs = events.filter((e) => e.verdict !== "BLOCK" && e.findings.length);
+  const recs = events.filter((e) => e.verdict === "PASS" && e.findings.length);
   L.push("## Recommendations in passed pushes", "");
   if (!recs.length) L.push("None.", "");
   for (const e of [...recs].reverse()) L.push(...detail(e));

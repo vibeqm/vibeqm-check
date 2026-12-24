@@ -35,9 +35,11 @@ export function agentRulesFile(root: string): CheckResult {
   return { level: 2, gate, status: "met", evidence: [...lines, ...blanks].join("; ") };
 }
 
-/** A deny rule that stops a commit from skipping its hooks: `--no-verify`, or `-n` as an
- * option of `git commit`; a `-n` of any other command (`printf -n`) is not that. */
-export const deniesNoVerify = (rule: string): boolean => /--no-verify|\bgit\b[^)]*\bcommit\b[^)]*\s-n\b/.test(rule);
+/** A deny rule that stops a commit from skipping its hooks: `--no-verify` or `-n` on
+ * `git commit`, or `--no-verify` on any command. A rule for `git push` alone, or the
+ * `-n` of another command (`printf -n`), is not that. */
+export const deniesNoVerify = (rule: string): boolean =>
+  /\bgit\b[^)]*\bcommit\b[^)]*(--no-verify|\s-n\b)/.test(rule) || (/--no-verify/.test(rule) && !/\bpush\b/.test(rule));
 
 /** The accepted equivalent of pull requests for a one-person repository (VQM_SPEC §6,
  * DEC-147): a committed blocking hook, the bypass denied in committed agent settings,

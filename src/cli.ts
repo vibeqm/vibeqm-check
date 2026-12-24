@@ -140,8 +140,7 @@ to confirm it, and a prompt your AI coding agent can follow.
   --proof <file>  read proof from this file instead of the nearest vqm-proof.json
   --offline       read only the local repository; never ask the code host
   --out <file>    write the report to this file (Markdown, or JSON when the name
-                  ends in .json); the only file the tool ever writes, and never
-                  over an existing one
+                  ends in .json), never over an existing one
   -h, --help      show this help
 
   init            create the Level 2 template files, after you confirm; see
@@ -150,11 +149,11 @@ to confirm it, and a prompt your AI coding agent can follow.
                   VibeQM/metrics/NUMBERS.md; see vibeqm-check numbers --help
 
 Read-only and private. The tool reads the repository and its git history on this
-machine, writes nothing except a report file you ask for with --out (or the
-template files init creates after you confirm), and sends
-nothing to us: no account, no telemetry. If the GitHub CLI (gh) is logged in, it
-asks GitHub, with your own login, for this repository's CI runs and merged pull
-requests, read-only; --offline turns that off.
+machine and writes only what you ask for: a report with --out, the template files
+init creates after you confirm, and VibeQM/metrics/NUMBERS.md when you run numbers
+(--print shows it instead). It sends nothing to us: no account, no telemetry. If the
+GitHub CLI (gh) is logged in, it asks GitHub, with your own login, for this
+repository's CI runs and merged pull requests, read-only; --offline turns that off.
 More: https://vibeqm.com`);
   process.exit(0);
 }

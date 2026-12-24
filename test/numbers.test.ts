@@ -7,7 +7,7 @@ import { test } from "node:test";
 
 process.env.VQM_OFFLINE = "1"; // the tests never ask a code host
 
-import { collect, MARKER, NUMBERS_FILE, numbersMarkdown, parseFindings, parseRecord } from "../src/numbers.js";
+import { collect, MARKER, NUMBERS_FILE, numbersMarkdown, parseFindings, parseRecord, safe } from "../src/numbers.js";
 
 const CLI = join(import.meta.dirname, "..", "src", "cli.js");
 
@@ -135,4 +135,29 @@ test("the init hook logs a refused commit, and numbers counts it", () => {
   assert.match(tsv[1], /\ttests and linter\ta\.py/);
   assert.equal(collect(root).localFailures?.length, 1);
   assert.match(numbersMarkdown(root, collect(root), "2026-11-03"), /\| Commits refused by the local checks \| 1 \|/);
+});
+
+test("merges, other branches and records without a verdict are not counted as changes or reviews", () => {
+  const { root, g, commit } = repo();
+  const base = commit({ "a.py": "x = 1\n" }, "first");
+  const main = g("rev-parse", "--abbrev-ref", "HEAD");
+  g("checkout", "-q", "-b", "side");
+  const side = commit({ "b.py": "y = 1\n" }, "side");
+  g("checkout", "-q", main);
+  commit({ "c.py": "z = 1\n" }, "third");
+  g("merge", "-q", "--no-ff", "-m", "merge side", "side");
+  g("checkout", "-q", "-b", "unmerged");
+  commit({ "d.py": "w = 1\n" }, "not on main");
+  g("checkout", "-q", main);
+  commit({ "reviews/push/2026-11-01_1000_a.deepseek.md": record(base, side, "2026-11-01 10:00", "CORRECTNESS\n- `b.py:1` is odd.", "MAYBE") }, "record");
+  const md = numbersMarkdown(root, collect(root), "2026-12-24");
+  assert.match(md, /Commits with the writing model recorded \| 0 of 3 \|/, "first, side and third: no merge, no other branch, no record commit");
+  assert.match(md, /Pushes reviewed by an AI peer \| 0 \|/, "a record with no verdict is not a review");
+  assert.match(md, /recommendations in passed pushes \| 0 \|/);
+});
+
+test("text from a record never becomes HTML, a lone backtick included", () => {
+  assert.equal(safe("a <b> `<c>` <d>"), "a &lt;b> `<c>` &lt;d>");
+  assert.equal(safe("a ` <img src=x>"), "a ` &lt;img src=x>");
+  assert.equal(safe("x | y"), "x \\| y");
 });
