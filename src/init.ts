@@ -3,7 +3,7 @@
 // person says yes: never over a file, never a commit, never a hook enabled (it
 // writes .githooks/pre-commit; enabling it is one command the person runs).
 import { chmodSync, copyFileSync, existsSync, mkdirSync, readdirSync, readFileSync, statSync, writeFileSync } from "node:fs";
-import { dirname, join, relative } from "node:path";
+import { dirname, join, relative, sep } from "node:path";
 import { fileURLToPath } from "node:url";
 
 /** The bundled templates: dist/src/init.js → <package>/templates/level-2. */
@@ -29,7 +29,7 @@ function walk(dir: string): string[] {
 export function planInit(root: string, templates = TEMPLATES): InitFile[] {
   return walk(templates)
     .map((from) => {
-      const rel = relative(templates, from);
+      const rel = relative(templates, from).split(sep).join("/"); // the same names on Windows
       const to = RENAMED[rel] ?? rel;
       return { from, to, exists: existsSync(join(root, to)) };
     })

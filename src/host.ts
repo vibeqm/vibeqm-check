@@ -80,7 +80,8 @@ export function branchRules(root: string): BranchRules | null {
     if (!pullRequest && !requiredChecks.length) {
       type Protection = { required_pull_request_reviews?: unknown; required_status_checks?: { contexts?: string[]; checks?: { context: string }[] } };
       const classic = gh<Protection>(root, ["api", `repos/{owner}/{repo}/branches/${encodeURIComponent(branch)}/protection`]);
-      if (!classic && !rules) return null;
+      // No rule seen and the classic settings unreadable (they need admin): not visible, not "unprotected".
+      if (!classic) return null;
       pullRequest = !!classic?.required_pull_request_reviews;
       requiredChecks = classic?.required_status_checks?.checks?.map((c) => c.context) ?? classic?.required_status_checks?.contexts ?? [];
     }

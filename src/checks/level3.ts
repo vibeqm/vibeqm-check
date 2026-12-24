@@ -2,7 +2,7 @@
 // prove a gate, the check says what proof a person must attach ("not-visible").
 import { existsSync, readFileSync, readdirSync, statSync } from "node:fs";
 import { homedir } from "node:os";
-import { dirname, join, relative, resolve } from "node:path";
+import { basename, dirname, join, relative, resolve } from "node:path";
 import { git } from "../git.js";
 import type { CheckResult } from "../types.js";
 
@@ -144,7 +144,7 @@ function loadedRulesFiles(root: string): string[] {
 /** Each agent the repo is set up for must have a full model id with a version, not an alias. */
 export function modelsPinned(root: string): CheckResult {
   const gate = "Models pinned";
-  const rules = loadedRulesFiles(root).map((f) => f.split("/").pop());
+  const rules = loadedRulesFiles(root).map((f) => basename(f));
   const agents: { name: string; pin: string | null }[] = [];
   if (rules.includes("CLAUDE.md")) {
     let pin: string | null = null;
