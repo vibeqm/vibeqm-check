@@ -107,7 +107,7 @@ export const COVERAGE =
   "This tool runs the fact checks of the 13 Level 2 gates (the README and the formatter configuration the specification also lists at Level 2 are not checked) and lists every Level 3 gate, checking about half of them from the repository (the rest need proof a person attaches); Levels 4 and 5 are not checked. The judgment questions, a second model and a countersignature are the rest of an assessment.";
 
 export const PRIVACY =
-  "Read-only and private: this check changes no file in the repository (the tool writes only what you ask for: a report with --out, or the starter files that init lists and you confirm) and sends nothing to us (no account, no telemetry). If the GitHub CLI is logged in, it asks GitHub, with your own login, for this repository's CI runs, pull requests and branch rules; --offline turns that off.";
+  "Read-only and private: this check changes no file in the repository (the tool writes only what you ask for: a report with --out, the starter files that init lists and you confirm, or the file numbers counts into) and sends nothing to us (no account, no telemetry). If the GitHub CLI is logged in, it asks GitHub, with your own login, for this repository's CI runs, pull requests and branch rules; --offline turns that off.";
 
 /** The claim a scorecard carries (VQM_SPEC §13), with the progress profile at every level. */
 export function claim(results: CheckResult[], date: string): string {

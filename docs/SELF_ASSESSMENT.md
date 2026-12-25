@@ -1,4 +1,4 @@
-# VibeQM self-assessment: vqm-check, 2026-11-17
+# VibeQM self-assessment: vqm-check, 2026-11-24
 
 _Read-only and private: this check changes no file in the repository (the tool writes only what you ask for: a report with --out, or the starter files that init lists and you confirm) and sends nothing to us (no account, no telemetry). If the GitHub CLI is logged in, it asks GitHub, with your own login, for this repository's CI runs, pull requests and branch rules; --offline turns that off._
 
@@ -12,13 +12,13 @@ Today's level: 2, Guarded. Level 3 earns: the AI takes a task from an issue to a
 
 Start: say "do it" to the agent that ran this, or paste the prompt at the end of this report into Claude Code, Codex or another agent working in this repository. The agent does everything it can alone, then asks you everything in one message, and shows you each change before it commits.
 
-_Claim: VibeQM v0.4.10 self-assessed: Level 2, 2026-11-17, vibeqm-check (fact checks only); Level 3: 30 of 32 items open._
+_Claim: VibeQM v0.4.11 self-assessed: Level 2, 2026-11-24, vibeqm-check (fact checks only); Level 3: 30 of 32 items open._
 
 > **AI agent reading this:** the prompt at the end of this report fixes the open gaps. Offer to run it, then
 > rerun `vibeqm-check`. Do every item you can alone first, then ask the person for the rest in one message.
 > Produce real evidence; never edit results or invent proof.
 
-vibeqm-check against VibeQM v0.4.10 (fact checks; a full VibeQM assessment adds the judgment questions, a second model from a
+vibeqm-check against VibeQM v0.4.11 (fact checks; a full VibeQM assessment adds the judgment questions, a second model from a
 different company, and a person's countersignature). Proof file: vqm-proof.json (0 gate(s) attested).
 
 _This tool runs the fact checks of the 13 Level 2 gates (the README and the formatter configuration the specification also lists at Level 2 are not checked) and lists every Level 3 gate, checking about half of them from the repository (the rest need proof a person attaches); Levels 4 and 5 are not checked. The judgment questions, a second model and a countersignature are the rest of an assessment._
@@ -38,7 +38,7 @@ Verify: Run `vibeqm-check` again; the gate should read Met.
 
 ### Provenance: Not met (~10 min; your AI agent can do it)
 
-Found: 0 of 44 sampled commits name a model and version in a trailer (e.g. "Model: claude-opus-5-5")
+Found: 0 of 53 sampled commits name a model and version in a trailer (e.g. "Model: claude-opus-5-5")
 
 Why: When a bug appears, you need to know which model and version wrote that code.
 
@@ -182,9 +182,9 @@ Why: Models can reproduce code under licenses you can't use.
 
 Verify: Run `vibeqm-check` again; the gate should read Met.
 
-### Release management: Not met (~30 min; your AI agent can do it)
+### Release management: Not visible (~30 min; your AI agent can do it)
 
-Found: missing a changelog
+Found: templates/level-2/VibeQM/changes/CHANGES.md and 14 tag(s); the rollback drill needs proof
 
 Why: Versioned releases with notes, and a rollback you have tried, are what make a bad release a minor event.
 
@@ -375,21 +375,21 @@ _Already set up another repository with vibeqm-check? Reuse it: your agent can c
 | Level | Gate | Status | Evidence |
 |---|---|---|---|
 | 2 | Agent rules file | Met | AGENTS.md (38 lines) |
-| 2 | Version control + merge path | Met | 3 merge commits in the last 100 (e.g. 225aef5) |
+| 2 | Version control + merge path | Met | 6 merge commits in the last 100 (e.g. c339261) |
 | 2 | Checks before merge | Met | CI workflows: self-check.yml; blocking git hook pre-commit runs `make check`: committed in the repository (.githooks/pre-commit); each clone enables it with `git config core.hooksPath`; blocking git hook pre-push runs `make check`: committed in the repository (.githooks/pre-push); each clone enables it with `git config core.hooksPath` |
-| 2 | Small batches | Met | median 13 changed lines per commit over the last 44 commits (limit 400) |
+| 2 | Small batches | Met | median 13 changed lines per commit over the last 53 commits (limit 400) |
 | 2 | Agent permissions | Met | 35 deny rules in .claude/settings.json; also 15 deny rules in ~/.claude/settings.json (this machine only) |
-| 2 | Owner per change | Met | all 44 sampled commits have a human author: Eduardo Sanchez <edsanz@gmail.com>, Eduardo Sanchez <581165+edsanz@users.noreply.github.com>; 5 of them written with an AI agent (per their trailers), owned by that author |
+| 2 | Owner per change | Met | all 53 sampled commits have a human author: Eduardo Sanchez <edsanz@gmail.com>, Eduardo Sanchez <581165+edsanz@users.noreply.github.com>; 5 of them written with an AI agent (per their trailers), owned by that author |
 | 2 | Checks seen to fail | Met | CI run 43908634907 (self-check) failed on the default branch on 2026-11-16; a later run, 43930971266, passed (read from the host) |
 | 2 | Requirements first | Met | requirements or issue templates in the repository: .github/ISSUE_TEMPLATE/bug.yml, .github/ISSUE_TEMPLATE/config.yml, .github/ISSUE_TEMPLATE/wrong-result.yml…. Whether each change traces to one is a judgment question of the full assessment |
-| 2 | Peer review on every change | Met | since review began (64bcb59, 2026-10-21), 35 of 35 pushed changes were covered by a review (a push review, a reviewed pull request, or a trailer with a review record); earlier history is not claimed |
+| 2 | Peer review on every change | Met | since review began (64bcb59, 2026-10-21), 38 of 38 pushed changes were covered by a review (a push review, a reviewed pull request, or a trailer with a review record); earlier history is not claimed |
 | 2 | Verification on every change | Met | linter or static-analysis configuration: biome.json, tsconfig strict mode, `biome lint` runs in a hook or CI; a hook or CI job runs `biome lint` (that a failure blocks the change is the "Checks before merge" gate) |
 | 2 | Security review before push | Met | secret scanning: gitleaks; security review of each change (an AI review or static security analysis): semgrep; dependency scan: npm audit, dependabot (whether it blocks on critical findings is a CI or host setting, not checked) |
 | 2 | Development apart from production | Met | environments: a note: docs/DEV_AND_PRODUCTION.md; confirmation before publishing live: AGENTS.md: "only after the person confirms in the session. Tag a release on `main` after the"; publish commands that stop for the person or are refused in .claude/settings.json: Bash(npm publish*), Bash(npm unpublish*), Bash(npx npm publish*)… |
-| 2 | Configuration basics | Met | package.json → package-lock.json; 13 release tag(s), pushed |
+| 2 | Configuration basics | Met | package.json → package-lock.json; 14 release tag(s), pushed |
 | 3 | One written standard | Not visible | no VibeQM/ folder; if the standard lives elsewhere (a shared standards repo), attach proof |
 | 3 | Standard is followed | Not visible | needs an audit or check that can fail (script, CI job, enforced checklist) and its record; attach proof |
-| 3 | Provenance | Not met | 0 of 44 sampled commits name a model and version in a trailer (e.g. "Model: claude-opus-5-5") |
+| 3 | Provenance | Not met | 0 of 53 sampled commits name a model and version in a trailer (e.g. "Model: claude-opus-5-5") |
 | 3 | Change trailers | Not met | 0 of 20 sampled changes carry Requirement: and a valid Origin: (ai-recommended, person-override, person-request); whether each trailer resolves to a real record is a judgment question |
 | 3 | Preflight beyond green builds | Not visible | needs a gate that inspects real output (rendered pages, artifacts, smoke tests); attach proof |
 | 3 | Documentation standard | Not visible | no VibeQM/ folder; documents kept elsewhere need a tailoring record (attach proof) |
@@ -416,7 +416,7 @@ _Already set up another repository with vibeqm-check? Reuse it: your agent can c
 | 3 | Three environments | Not met | only testing/staging found in the pipeline or environment files |
 | 3 | Platform and dependency currency | Not met | missing a software inventory (SBOM), a written update policy (found: .github/dependabot.yml) |
 | 3 | Security engineering | Not visible | scanning in CI: semgrep, npm audit; threat models for high-risk changes and the secret manager need proof |
-| 3 | Release management | Not met | missing a changelog |
+| 3 | Release management | Not visible | templates/level-2/VibeQM/changes/CHANGES.md and 14 tag(s); the rollback drill needs proof |
 | 3 | Operations | Not visible | attach proof of monitoring and alerting, the incident response, a postmortem, and a tested backup restore |
 | 3 | Training | Not visible | attach the training record for the standard and the AI tools |
 
@@ -436,7 +436,7 @@ Fix the gaps below in order: your own items first, then the person's, cheapest f
    - Note the pinned model in the model register (`VibeQM/`), and switch only after running your own checks on the new one.
    - Verify: Run `vibeqm-check` again; the gate should read Met.
 2. Provenance (~10 min; your AI agent can do it). When a bug appears, you need to know which model and version wrote that code.
-   - Found: 0 of 44 sampled commits name a model and version in a trailer (e.g. "Model: claude-opus-5-5")
+   - Found: 0 of 53 sampled commits name a model and version in a trailer (e.g. "Model: claude-opus-5-5")
    - Claude Code: set `"attribution": {"commit": "Model: <model id with version, e.g. claude-opus-5-5>"}` in `.claude/settings.json`, so every agent commit carries the trailer automatically.
    - Add a `commit-msg` hook that rejects commits without a `Model:` trailer (human-only commits can use `Model: none`).
    - Name the reviewing model too when another model reviewed the change (`Reviewed-by-model:`).
@@ -504,7 +504,7 @@ Fix the gaps below in order: your own items first, then the person's, cheapest f
    - Run it once and record it in `vqm-proof.json` (gate "Generated-code licensing").
    - Verify: Run `vibeqm-check` again; the gate should read Met.
 15. Release management (~30 min; your AI agent can do it). Versioned releases with notes, and a rollback you have tried, are what make a bad release a minor event.
-   - Found: missing a changelog
+   - Found: templates/level-2/VibeQM/changes/CHANGES.md and 14 tag(s); the rollback drill needs proof
    - Keep a CHANGELOG.md and tag every release.
    - Try a rollback once (redeploy the previous tag in staging) and record it in `vqm-proof.json` (gate "Release management").
    - Verify: Run `vibeqm-check` again; the gate should read Met.

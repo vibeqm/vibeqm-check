@@ -2,19 +2,21 @@
 // vibeqm-check [path] [--json] [--all] [--offline] [--proof <file>] [--out <file>]:
 // run the VibeQM fact checks on a repository. vibeqm-check init [path] [--yes]: create the
 // Level 2 template files.
-import { existsSync, statSync, writeFileSync } from "node:fs";
-import { basename, relative, resolve } from "node:path";
+import { existsSync, mkdirSync, readFileSync, statSync, writeFileSync } from "node:fs";
+import { basename, dirname, join, relative, resolve } from "node:path";
+import { createInterface } from "node:readline/promises";
+import { basics2, basics3 } from "./checks/basics.js";
 import { level2 } from "./checks/level2.js";
 import { level3 } from "./checks/level3.js";
-import { basics2, basics3 } from "./checks/basics.js";
 import { fixFor } from "./fixes.js";
-import { NEXT_STEPS, planInit, writeInit } from "./init.js";
+import { git } from "./git.js";
 import { offline } from "./host.js";
+import { NEXT_STEPS, planInit, writeInit } from "./init.js";
+import { collect, MARKER, NUMBERS_FILE, numbersMarkdown } from "./numbers.js";
 import { applyProofs, findProofFiles, mergeProofs } from "./proof.js";
 import { aiPrompt, levelReached, markdown, shareable } from "./report.js";
 import { terminalDetails, terminalSummary } from "./terminal.js";
 import { FRAMEWORK_VERSION } from "./types.js";
-import { createInterface } from "node:readline/promises";
 
 const args = process.argv.slice(2);
 
@@ -76,9 +78,56 @@ More: https://vibeqm.com`);
   process.exit(0);
 }
 
+if (args[0] === "numbers") {
+  const rest = args.slice(1);
+  if (rest.includes("--help") || rest.includes("-h")) {
+    console.log(`vibeqm-check numbers [path] [--offline] [--print]
+
+Count the numbers VibeQM talks about from the repository's own records, and write them
+to ${NUMBERS_FILE}: pushes reviewed and blocked, what each review found, which blocks
+were fixed and which the owner overruled as a false positive, which model wrote each
+change and which model caught the problem, and the checks that failed. Every number
+links to its commits and review records.
+
+  path       the repository (default: the current directory)
+  --offline  read only the local repository; never ask the code host for CI runs
+  --print    print the report instead of writing the file
+
+It writes only that file, and only over a copy it wrote itself. Nothing is committed.
+More: https://vibeqm.com`);
+    process.exit(0);
+  }
+  const unknown = rest.filter((a) => a.startsWith("-") && !["--offline", "--print"].includes(a));
+  if (unknown.length) {
+    console.error(`vibeqm-check numbers: unknown option ${unknown[0]}; see vibeqm-check numbers --help`);
+    process.exit(2);
+  }
+  if (rest.includes("--offline")) offline();
+  const target = resolve(rest.find((a) => !a.startsWith("-")) ?? ".");
+  if (git(target, ["rev-parse", "--git-dir"]) === null) {
+    console.error(`vibeqm-check numbers: ${target} is not a git repository`);
+    process.exit(2);
+  }
+  const body = shareable(numbersMarkdown(target, collect(target), new Date().toISOString().slice(0, 10)), target);
+  if (rest.includes("--print")) {
+    console.log(body);
+    process.exit(0);
+  }
+  const file = join(target, NUMBERS_FILE);
+  if (existsSync(file) && !readFileSync(file, "utf8").startsWith(MARKER)) {
+    console.error(`vibeqm-check numbers: ${NUMBERS_FILE} exists and was not written by this command; it is left as it is. Move it, or use --print.`);
+    process.exit(2);
+  }
+  mkdirSync(dirname(file), { recursive: true });
+  writeFileSync(file, `${body}\n`);
+  console.log(`Numbers written to ${NUMBERS_FILE}. Nothing was committed.`);
+  process.exit(0);
+}
+
 if (args.includes("--help") || args.includes("-h")) {
   console.log(`vibeqm-check [path] [--json] [--all] [--offline] [--proof <file>] [--out <file>]
 vibeqm-check init [path] [--yes]
+vibeqm-check numbers [path] [--offline] [--print]
 
 Assess a git repository against the Vibe Quality Model (VibeQM) and print a report:
 the level the evidence supports, every Level 2 and Level 3 check as Met, Not met
@@ -91,19 +140,20 @@ to confirm it, and a prompt your AI coding agent can follow.
   --proof <file>  read proof from this file instead of the nearest vqm-proof.json
   --offline       read only the local repository; never ask the code host
   --out <file>    write the report to this file (Markdown, or JSON when the name
-                  ends in .json); the only file the tool ever writes, and never
-                  over an existing one
+                  ends in .json), never over an existing one
   -h, --help      show this help
 
   init            create the Level 2 template files, after you confirm; see
                   vibeqm-check init --help
+  numbers         count reviews, blocks, findings and failed checks into
+                  VibeQM/metrics/NUMBERS.md; see vibeqm-check numbers --help
 
 Read-only and private. The tool reads the repository and its git history on this
-machine, writes nothing except a report file you ask for with --out (or the
-template files init creates after you confirm), and sends
-nothing to us: no account, no telemetry. If the GitHub CLI (gh) is logged in, it
-asks GitHub, with your own login, for this repository's CI runs and merged pull
-requests, read-only; --offline turns that off.
+machine and writes only what you ask for: a report with --out, the template files
+init creates after you confirm, and VibeQM/metrics/NUMBERS.md when you run numbers
+(--print shows it instead). It sends nothing to us: no account, no telemetry. If the
+GitHub CLI (gh) is logged in, it asks GitHub, with your own login, for this
+repository's CI runs and merged pull requests, read-only; --offline turns that off.
 More: https://vibeqm.com`);
   process.exit(0);
 }

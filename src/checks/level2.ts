@@ -35,6 +35,12 @@ export function agentRulesFile(root: string): CheckResult {
   return { level: 2, gate, status: "met", evidence: [...lines, ...blanks].join("; ") };
 }
 
+/** A deny rule that stops a commit from skipping its hooks: `--no-verify` or `-n` on
+ * `git commit`, or a wildcard rule for `--no-verify` on every command. A rule for another command, or its
+ * `-n` (`printf -n`), is not that. */
+export const deniesNoVerify = (rule: string): boolean =>
+  /\bgit\b[^)]*\bcommit\b[^)]*(--no-verify|\s-n\b)/.test(rule) || /^Bash\((git )?\*[^)a-z]*--no-verify/.test(rule);
+
 /** The accepted equivalent of pull requests for a one-person repository (VQM_SPEC §6,
  * DEC-147): a committed blocking hook, the bypass denied in committed agent settings,
  * and a tailoring row that records it. Each part is named, so the evidence says what
@@ -50,7 +56,7 @@ function soloEquivalent(root: string): { solo: boolean; have: string[]; missing:
   const denied = committedSettings(root).find(({ committed, text }) => {
     if (!committed) return false;
     try {
-      return (JSON.parse(text ?? "")?.permissions?.deny ?? []).some((d: unknown) => typeof d === "string" && /--no-verify|-n /.test(d));
+      return (JSON.parse(text ?? "")?.permissions?.deny ?? []).some((d: unknown) => typeof d === "string" && deniesNoVerify(d));
     } catch {
       return false;
     }

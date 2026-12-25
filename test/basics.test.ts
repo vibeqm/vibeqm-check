@@ -363,3 +363,21 @@ test("configuration basics: a local working tag never pushed is not a release; '
   assert.match(releaseTags(["v1.0.0"], ["v1.0.0"], note).ok ?? "", /1 release tag\(s\), pushed/);
   assert.match(releaseTags(["kdp-2026-11-04"], null, undefined).ok ?? "", /none looks like a version/);
 });
+
+test("peer review: a BLOCK the owner overruled as a false positive counts as reviewed; one without the row does not (DEC-180)", () => {
+  const root = reviewedRepo([{}, ...Array(21).fill({ trailer: AUTHOR })]);
+  const [base, head] = [execFileSync("git", ["-C", root, "rev-parse", "HEAD~21"], { encoding: "utf8" }).trim(), execFileSync("git", ["-C", root, "rev-parse", "HEAD"], { encoding: "utf8" }).trim()];
+  const block = `<!-- push review · ${base.slice(0, 10)}..${head.slice(0, 10)} -->\n<!-- model: deepseek-v4-pro:cloud · stage: push · 2026-11-23 18:05 -->\n\nSECURITY: settings grant write access.\n\nVERDICT: BLOCK\n`;
+  const add = (name: string, text: string) => {
+    mkdirSync(join(root, "reviews", "push"), { recursive: true });
+    writeFileSync(join(root, "reviews", "push", name), text);
+    execFileSync("git", ["-C", root, "add", "-A"]);
+    execFileSync("git", ["-C", root, "commit", "-q", "-m", "Push review recorded"]);
+  };
+  add("2026-11-23_1805_abc.deepseek.md", block);
+  assert.notEqual(peerReview(root).status, "met");
+  add("OVERRULED.md", "| Review | Date | Finding | Why false | Owner's decision | Who |\n|:--|:--|:--|:--|:--|:--|\n| 2026-11-23_1805_abc.deepseek.md | 2026-11-23 | grants write access | the lines are deny rules | «overrule it» | the owner |\n");
+  const r = peerReview(root);
+  assert.equal(r.status, "met");
+  assert.match(r.evidence, /1 blocking review overruled by the owner as a false positive/);
+});

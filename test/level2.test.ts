@@ -6,7 +6,7 @@ import { join } from "node:path";
 import { test } from "node:test";
 
 process.env.VQM_OFFLINE = "1"; // the tests never ask a code host
-import { agentRulesFile, checksBeforeMerge, ownerPerChange, smallBatches } from "../src/checks/level2.js";
+import { agentRulesFile, checksBeforeMerge, deniesNoVerify, ownerPerChange, smallBatches } from "../src/checks/level2.js";
 import { levelReached } from "../src/report.js";
 
 function repo(): string {
@@ -96,4 +96,9 @@ test("staged rule: one unmet Level 2 check keeps the level at 1", () => {
     ]),
     1,
   );
+});
+
+test("a deny rule on skipping hooks: --no-verify or git commit -n, not any other -n", () => {
+  for (const rule of ["Bash(git commit --no-verify*)", "Bash(git commit * --no-verify*)", "Bash(git commit -n *)", "Bash(git commit -n*)", "Bash(git commit * -n*)", "Bash(*--no-verify*)", "Bash(git * --no-verify*)"]) assert.ok(deniesNoVerify(rule), rule);
+  for (const rule of ["Bash(printf -n foo)", "Bash(head -n 5*)", "Bash(git log -n *)", "Bash(git push -f*)", "Bash(git push --no-verify*)", "Bash(curl --no-verify*)"]) assert.ok(!deniesNoVerify(rule), rule);
 });

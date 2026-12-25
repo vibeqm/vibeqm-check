@@ -80,6 +80,6 @@ test("--help explains --out and the read-only promise", () => {
   const r = spawnSync(process.execPath, [CLI, "--help"], { encoding: "utf8" });
   assert.equal(r.status, 0);
   assert.match(r.stdout, /--out/);
-  assert.match(r.stdout, /only file the tool ever writes/);
+  assert.match(r.stdout, /writes only what you ask for: a report with --out, the template files\ninit creates after you confirm, and VibeQM\/metrics\/NUMBERS\.md/);
   assert.match(r.stdout, /Read-only and private/);
 });

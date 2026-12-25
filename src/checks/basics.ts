@@ -145,7 +145,7 @@ const VENDORS: [RegExp, string][] = [
   [/kimi|moonshot/i, "Moonshot"],
   [/\bphi-?\d|microsoft/i, "Microsoft"],
 ];
-const vendorOf = (s: string) => VENDORS.find(([re]) => re.test(s))?.[1];
+export const vendorOf = (s: string) => VENDORS.find(([re]) => re.test(s))?.[1];
 const REVIEW_PATH = /(^|\/)reviews?\/.+\.(md|txt)$/i;
 const MIN_SINCE = 10; // changes after adoption before review coverage counts (framework v0.4.9, DEC-166: was 20)
 
@@ -170,11 +170,22 @@ export function peerReview(root: string): CheckResult {
   // Push-review records: a hook reviews the outgoing range and writes the
   // record, so a passing one counts without a trailer; hash → reviewing company.
   const pushPassed = new Map<string, string>();
+  // A blocking finding is not a veto (VQM_SPEC §4 rule 6, DEC-180): a BLOCK record counts
+  // when the owner's overrule, a row in a committed reviews/push/OVERRULED.md, names it.
+  const overruleText = files.filter((f) => /(^|\/)reviews\/push\/OVERRULED\.md$/.test(f)).map((f) => read(root, f)).join("\n");
+  const overruledRow = (f: string) => {
+    const name = f.split("/").pop() ?? f;
+    return overruleText.split("\n").some((l) => l.startsWith("|") && l.includes(name));
+  };
+  let overruledCount = 0;
   for (const f of reviewFiles) {
     const text = read(root, f);
     const push = text.match(/push review · ([0-9a-f]{7,40})\.\.([0-9a-f]{7,40})/);
     const model = text.match(/model: ([^·\n]+)/)?.[1] ?? "";
-    if (push && vendorOf(model) && /VERDICT:\s*PASS\s*$/.test(text.trimEnd())) {
+    const passed = /VERDICT:\s*PASS\s*$/.test(text.trimEnd());
+    const overruled = !passed && /VERDICT:\s*BLOCK\s*$/.test(text.trimEnd()) && overruledRow(f);
+    if (overruled) overruledCount++;
+    if (push && vendorOf(model) && (passed || overruled)) {
       for (const h of (git(root, ["rev-list", `${push[1]}..${push[2]}`]) ?? "").split("\n").filter(Boolean)) pushPassed.set(h, vendorOf(model) as string);
     }
     for (const m of text.matchAll(/\b([0-9a-f]{7,40})\.\.\.?([0-9a-f]{7,40})\b/g)) {
@@ -239,7 +250,8 @@ export function peerReview(root: string): CheckResult {
   const first = commits[startAt];
   const since = commits.slice(0, startAt + 1).filter((c) => !c.recordsOnly && due(c));
   const waiting = commits.slice(0, startAt + 1).filter((c) => !c.recordsOnly && !due(c) && !c.reviewed).length;
-  const head = `since review began (${first.short}, ${first.date})${restart}, ${since.length} of ${since.length} pushed changes were covered by a review${waiting ? ` (${waiting} not pushed yet, due at the next push)` : ""}`;
+  const over = overruledCount ? `; ${overruledCount} blocking review${overruledCount > 1 ? "s" : ""} overruled by the owner as a false positive (reviews/push/OVERRULED.md; whether each overrule holds up is a judgment question)` : "";
+  const head = `since review began (${first.short}, ${first.date})${restart}, ${since.length} of ${since.length} pushed changes were covered by a review${waiting ? ` (${waiting} not pushed yet, due at the next push)` : ""}${over}`;
   if (since.length < MIN_SINCE) {
     // Review is set up and every pushed change since has one: the gate is in place
     // and counts once 10 reviewed changes have followed adoption (ASSESSOR §2, DEC-087, DEC-166).
@@ -300,10 +312,10 @@ export function securityBeforePush(root: string): CheckResult {
   const thinShare = code_.length ? code_.filter((f) => thin.some((e) => f.endsWith(e))).length / code_.length : 0;
   const reviewTools = ["security-review", "codeql", "semgrep", "snyk", "bandit", "ruff security rules (bandit)"].filter((x) => tools.includes(x));
   const note = reviewTools.length === 1 && reviewTools[0] === "semgrep" && thinShare > 0.3 ? " (note: Semgrep's rules barely cover this repository's main language; an AI security review of each push covers it better)" : "";
-  const secretTools = tools.filter((x) => ["gitleaks", "trufflehog", "detect-secrets", "git-secrets"].includes(x));
+  const scanners = tools.filter((x) => ["gitleaks", "trufflehog", "detect-secrets", "git-secrets"].includes(x));
   const depTools = [...tools.filter((x) => ["osv-scanner", "npm audit", "pip-audit", "trivy", "dependency-review", "snyk"].includes(x)), ...(dependabot ? ["dependabot"] : [])];
   const ev = [
-    `secret scanning: ${secretTools.join(", ") || "none"}`,
+    `secret scanning: ${scanners.join(", ") || "none"}`,
     `security review of each change (an AI review or static security analysis): ${reviewTools.join(", ") || "none"}${note}`,
     `dependency scan: ${depTools.join(", ") || "none"}${depTools.length ? " (whether it blocks on critical findings is a CI or host setting, not checked)" : ""}`,
   ].join("; ");
