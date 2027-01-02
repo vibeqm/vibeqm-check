@@ -160,4 +160,12 @@ test("the four Level 3 records of framework v0.4.12: a bare heading is not a reg
   assert.match(securityContact(root).evidence, /gives no address, link or advisory form/);
   write("SECURITY.md", "# Security\n\nReport a vulnerability through https://example.com/security/advisories/new\n");
   assert.equal(securityContact(root).status, "met");
+  // A root file with no route does not hide a good one elsewhere.
+  write("SECURITY.md", "# Security\n\nSee the docs.\n");
+  assert.equal(securityContact(root).status, "not-met");
+  mkdirSync(join(root, "docs"), { recursive: true });
+  write("docs/SECURITY.md", "Report vulnerabilities to security@example.com\n");
+  assert.equal(securityContact(root).status, "met");
+  write("VibeQM/DATA_CLASSIFICATION.md", "# Data classification\n\nThis product keeps none.\n");
+  assert.equal(dataClassification(root).status, "met");
 });

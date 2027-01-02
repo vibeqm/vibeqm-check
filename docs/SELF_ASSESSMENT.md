@@ -21,7 +21,7 @@ _Claim: VibeQM v0.5.0 self-checked: Level 2, 2027-01-02, vibeqm-check (fact chec
 vibeqm-check against VibeQM v0.5.0 (fact checks; a full VibeQM assessment adds the judgment questions, a second model from a
 different company, and a person's countersignature). Proof file: vqm-proof.json (0 gate(s) attested).
 
-_This tool runs the fact checks of the 13 Level 2 gates (the README and the formatter configuration the specification also lists at Level 2 are not checked) and lists every Level 3 gate, checking about half of them from the repository (the rest need proof a person attaches); Levels 4 and 5 are not checked. The judgment questions, a second model and a countersignature are the rest of an assessment._
+_This tool runs the fact checks of the 13 Level 2 gates (a formatter, which the specification recommends at Level 2, is not checked) and lists every Level 3 gate, checking about half of them from the repository (the rest need proof a person attaches); Levels 4 and 5 are not checked. The judgment questions, a second model and a countersignature are the rest of an assessment._
 
 ## What it takes to reach Level 3
 
@@ -38,7 +38,7 @@ Verify: Run `vibeqm-check` again; the gate should read Met.
 
 ### Provenance: Not met (~10 min; your AI agent can do it)
 
-Found: 9 of 64 sampled commits name a model and version in a trailer (e.g. "Model: claude-opus-5-5")
+Found: 10 of 65 sampled commits name a model and version in a trailer (e.g. "Model: claude-opus-5-5")
 
 Why: When a bug appears, you need to know which model and version wrote that code.
 
@@ -72,7 +72,7 @@ Verify: Run `vibeqm-check` again; the gate should read Met.
 
 ### Change trailers: Not met (~15 min; your AI agent can do it)
 
-Found: 10 of 20 sampled changes carry Requirement: and a valid Origin: (ai-recommended, person-override, person-request); 1 of 1 person-override changes name a Decision:; whether each trailer resolves to a real record is a judgment question
+Found: 11 of 20 sampled changes carry Requirement: and a valid Origin: (ai-recommended, person-override, person-request); 1 of 1 person-override changes name a Decision:; whether each trailer resolves to a real record is a judgment question
 
 Why: A commit should lead back to why it was made: which requirement, which decision, and whether the person took the AI's recommendation or overruled it.
 
@@ -84,7 +84,7 @@ Verify: Make the next commit and check `git log -1 --format=%(trailers)` shows t
 
 ### One written standard: Not visible (~20 min; your AI agent can do it)
 
-Found: no VibeQM/ folder; if the standard lives elsewhere (a shared standards repo), attach proof
+Found: no VibeQM/README.md indexing the project's standard documents; if the standard lives elsewhere (a shared standards repo), attach proof
 
 Why: Level 3 means one way of working, written down, that every project follows.
 
@@ -253,7 +253,7 @@ Verify: Run `vibeqm-check` again; the gate should read Met.
 
 ### Data classification and retention: Not met (~15 min; needs an answer from you)
 
-Found: no data classification: the kinds of data the product keeps, where each lives, how long it is kept and how it is deleted; or a statement that it keeps none
+Found: no data classification: the kinds of data the product keeps, where each lives, how long it is kept and how it is deleted; or a statement that it keeps no data
 
 Why: You can't protect or delete data you never named.
 
@@ -411,20 +411,20 @@ _Already set up another repository with vibeqm-check? Reuse it: your agent can c
 | 2 | Agent rules file | Met | AGENTS.md (39 lines) |
 | 2 | Version control + merge path | Met | 7 merge commits in the last 100 (e.g. f973880) |
 | 2 | Checks before merge | Met | CI workflows: self-check.yml; blocking git hook pre-commit runs `make check`: committed in the repository (.githooks/pre-commit); each clone enables it with `git config core.hooksPath`; blocking git hook pre-push runs `make check`: committed in the repository (.githooks/pre-push); each clone enables it with `git config core.hooksPath`; warning: semgrep, npm audit run on the host only, after the push; with a hook as the merge path the blocking checks run before it; latest checks on the main branch passing (Dependabot Updates, self-check; read from the host) |
-| 2 | Small batches | Met | median 16.5 changed lines per commit over the last 64 commits (limit 400); warning: 1 reviewed push over 1000 changed lines (ab2915c (1340 lines)): a review of that much at once is less reliable |
+| 2 | Small batches | Met | median 18 changed lines per commit over the last 65 commits (limit 400); warning: 1 reviewed push over 1000 changed lines (ab2915c (1340 lines)): a review of that much at once is less reliable |
 | 2 | Agent permissions | Met | 35 deny rules in .claude/settings.json; also 15 deny rules in ~/.claude/settings.json (this machine only) |
-| 2 | Owner per change | Met | all 64 sampled commits have a human owner: Eduardo Sanchez <581165+edsanz@users.noreply.github.com>, Eduardo Sanchez <edsanz@gmail.com>; 14 of them written with an AI agent (per their trailers), owned by that author |
+| 2 | Owner per change | Met | all 65 sampled commits have a human owner: Eduardo Sanchez <581165+edsanz@users.noreply.github.com>, Eduardo Sanchez <edsanz@gmail.com>; 15 of them written with an AI agent (per their trailers), owned by that author |
 | 2 | Checks seen to fail | Met | CI run 43908634907 (self-check) failed on the default branch on 2026-11-16; a later run, 43930971266, passed (read from the host) |
 | 2 | Requirements first | Met | requirements or issue templates in the repository: .github/ISSUE_TEMPLATE/bug.yml, .github/ISSUE_TEMPLATE/config.yml, .github/ISSUE_TEMPLATE/wrong-result.yml…. Whether each change traces to one is a judgment question of the full assessment |
-| 2 | Peer review on every change | Met | since review began (64bcb59, 2026-10-21), 43 of 43 pushed changes were covered by a review (2 not pushed yet, due at the next push); 1 blocking review overruled by the owner as a false positive (reviews/push/OVERRULED.md; whether each overrule holds up is a judgment question) (a push review, a reviewed pull request, or a trailer with a review record); the reviewer blocked 10 of 41 reviewed pushes, and a passing review followed (2026-10-21_2103_16481a7d81-2.deepseek.md); earlier history is not claimed |
+| 2 | Peer review on every change | Met | since review began (64bcb59, 2026-10-21), 43 of 43 pushed changes were covered by a review (3 not pushed yet, due at the next push); 1 blocking review overruled by the owner as a false positive (reviews/push/OVERRULED.md; whether each overrule holds up is a judgment question) (a push review, a reviewed pull request, or a trailer with a review record); the reviewer blocked 11 of 42 reviewed pushes, and a passing review followed (2026-10-21_2103_16481a7d81-2.deepseek.md); earlier history is not claimed |
 | 2 | Verification on every change | Met | linter or static-analysis configuration: biome.json, tsconfig strict mode, `biome lint` runs in a hook or CI; a hook or CI job runs `biome lint` (that a failure blocks the change is the "Checks before merge" gate) |
 | 2 | Security review before push | Met | secret scanning: gitleaks; security review of each change (an AI review or static security analysis): semgrep; dependency scan: npm audit, dependabot (whether it blocks on critical findings is a CI or host setting, not checked) |
 | 2 | Development apart from production | Met | environments: a note: docs/DEV_AND_PRODUCTION.md; confirmation before publishing live: AGENTS.md: "only after the person confirms in the session. Tag a release on `main` after the"; publish commands that stop for the person or are refused in .claude/settings.json: Bash(npm publish*), Bash(npm unpublish*), Bash(npx npm publish*)… |
 | 2 | Configuration basics | Met | package.json → package-lock.json; README.md; 15 release tag(s), pushed |
-| 3 | One written standard | Not visible | no VibeQM/ folder; if the standard lives elsewhere (a shared standards repo), attach proof |
+| 3 | One written standard | Not visible | no VibeQM/README.md indexing the project's standard documents; if the standard lives elsewhere (a shared standards repo), attach proof |
 | 3 | Standard is followed | Not visible | needs an audit or check that can fail (script, CI job, enforced checklist) and its record; attach proof |
-| 3 | Provenance | Not met | 9 of 64 sampled commits name a model and version in a trailer (e.g. "Model: claude-opus-5-5") |
-| 3 | Change trailers | Not met | 10 of 20 sampled changes carry Requirement: and a valid Origin: (ai-recommended, person-override, person-request); 1 of 1 person-override changes name a Decision:; whether each trailer resolves to a real record is a judgment question |
+| 3 | Provenance | Not met | 10 of 65 sampled commits name a model and version in a trailer (e.g. "Model: claude-opus-5-5") |
+| 3 | Change trailers | Not met | 11 of 20 sampled changes carry Requirement: and a valid Origin: (ai-recommended, person-override, person-request); 1 of 1 person-override changes name a Decision:; whether each trailer resolves to a real record is a judgment question |
 | 3 | Preflight beyond green builds | Not visible | needs a gate that inspects real output (rendered pages, artifacts, smoke tests); attach proof |
 | 3 | Documentation standard | Not met | missing: requirements, decisions, plan, risks, quality, tailoring (a tailoring record may cover them) |
 | 3 | Critical rules enforced | Not visible | enforcement exists (35 deny rules in .claude/settings.json; 15 deny rules in ~/.claude/settings.json; git hooks at .githooks), but the mapping from each critical rule (covering every high-risk category) to its enforcement must be shown; attach proof |
@@ -439,7 +439,7 @@ _Already set up another repository with vibeqm-check? Reuse it: your agent can c
 | 3 | AI budget | Not met | no AI budget: a monthly or per-task limit, where it is enforced, and who is told when it is reached |
 | 3 | Access register | Not met | no access register: every person, AI agent, CI job and service account that can reach production, customer data or the release channel, with what each can do, reviewed every quarter |
 | 3 | Vendor register | Not met | no vendor register: every outside service that holds or receives the product's code or data, the AI companies first, with what reaches it, its security report and whether it may train on the data |
-| 3 | Data classification and retention | Not met | no data classification: the kinds of data the product keeps, where each lives, how long it is kept and how it is deleted; or a statement that it keeps none |
+| 3 | Data classification and retention | Not met | no data classification: the kinds of data the product keeps, where each lives, how long it is kept and how it is deleted; or a statement that it keeps no data |
 | 3 | Security contact | Met | SECURITY.md says how to report a vulnerability (where the product has customers, check it says how fast they are told about an incident) |
 | 3 | Guardrail changes approved | Not visible | every change to rules files, hooks, CI configuration and agent settings needs a person's approval; attach proof |
 | 3 | Agent plug-ins and tools | Not visible | outside plug-ins, tool servers and skills must be pinned (to a commit hash or checksum where the source offers one) and added as high-risk changes; attach proof |
@@ -474,7 +474,7 @@ Fix the gaps below in order: your own items first, then the person's, cheapest f
    - Note the pinned model in the model register (`VibeQM/`), and switch only after running your own checks on the new one.
    - Verify: Run `vibeqm-check` again; the gate should read Met.
 2. Provenance (~10 min; your AI agent can do it). When a bug appears, you need to know which model and version wrote that code.
-   - Found: 9 of 64 sampled commits name a model and version in a trailer (e.g. "Model: claude-opus-5-5")
+   - Found: 10 of 65 sampled commits name a model and version in a trailer (e.g. "Model: claude-opus-5-5")
    - Claude Code: set `"attribution": {"commit": "Model: <model id with version, e.g. claude-opus-5-5>"}` in `.claude/settings.json`, so every agent commit carries the trailer automatically.
    - Add a `commit-msg` hook that rejects commits without a `Model:` trailer (human-only commits can use `Model: none`).
    - Name the reviewing model too when another model reviewed the change (`Reviewed-by-model:`).
@@ -490,13 +490,13 @@ Fix the gaps below in order: your own items first, then the person's, cheapest f
    - If the evidence lives outside the repo, add an entry to `vqm-proof.json` (gate "Estimates against actuals", evidence with a link or log path, by, date). Only for something that really happened: ask the person to confirm before writing it.
    - Verify: Run `vibeqm-check` again; the gate should read Met.
 5. Change trailers (~15 min; your AI agent can do it). A commit should lead back to why it was made: which requirement, which decision, and whether the person took the AI's recommendation or overruled it.
-   - Found: 10 of 20 sampled changes carry Requirement: and a valid Origin: (ai-recommended, person-override, person-request); 1 of 1 person-override changes name a Decision:; whether each trailer resolves to a real record is a judgment question
+   - Found: 11 of 20 sampled changes carry Requirement: and a valid Origin: (ai-recommended, person-override, person-request); 1 of 1 person-override changes name a Decision:; whether each trailer resolves to a real record is a judgment question
    - Add to the rules file: every commit ends with the trailers `Requirement: <requirement or issue id>` and `Origin: ai-recommended | person-override | person-request`, plus `Decision: <decision record id>` when a decision governs the change (always, for person-override). The agent writes them; the person never has to.
    - Add a `commit-msg` hook, or a CI check on pull requests, that rejects a commit without `Requirement:` and a valid `Origin:`.
    - When the owner merges over a blocking review finding, record the finding, the reason and who decided (the pull request, or the decision log).
    - Verify: Make the next commit and check `git log -1 --format=%(trailers)` shows the trailers. Rerun once the last 20 changes carry them.
 6. One written standard (~20 min; your AI agent can do it). Level 3 means one way of working, written down, that every project follows.
-   - Found: no VibeQM/ folder; if the standard lives elsewhere (a shared standards repo), attach proof
+   - Found: no VibeQM/README.md indexing the project's standard documents; if the standard lives elsewhere (a shared standards repo), attach proof
    - Create `VibeQM/README.md`: an index of the project's standard documents (rules, review checklist, definition of done) and where each lives.
    - If the standard lives in a shared repo, record that in `vqm-proof.json` with its URL.
    - Verify: Run `vibeqm-check` again; the gate should read Met.
@@ -575,7 +575,7 @@ Fix the gaps below in order: your own items first, then the person's, cheapest f
    - Back it with deny rules for the secret files.
    - Verify: Run `vibeqm-check` again; the gate should read Met.
 21. Data classification and retention (~15 min; needs an answer from you). You can't protect or delete data you never named.
-   - Found: no data classification: the kinds of data the product keeps, where each lives, how long it is kept and how it is deleted; or a statement that it keeps none
+   - Found: no data classification: the kinds of data the product keeps, where each lives, how long it is kept and how it is deleted; or a statement that it keeps no data
    - Read what the code stores and write `VibeQM/DATA_CLASSIFICATION.md`: the kinds of data the product keeps (public, internal, confidential, personal), where each lives, how long it is kept, how it is deleted, and that confidential and personal data are encrypted in transit and at rest. If the product keeps none, say so in that file.
    - Ask the person to confirm the retention periods: they are promises.
    - Verify: Run `vibeqm-check` again; the gate should read Met.

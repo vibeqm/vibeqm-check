@@ -6,7 +6,8 @@ import { homedir } from "node:os";
 import { dirname, join } from "node:path";
 import { git } from "../git.js";
 import { hostTags, type MergedPr, mergedPullRequests } from "../host.js";
-import { type CheckResult, today } from "../types.js";
+import { today } from "../clock.js";
+import type { CheckResult } from "../types.js";
 
 /** The rules files coding agents read, at the repository root. */
 export const RULES_FILES = ["AGENTS.md", "CLAUDE.md", ".cursorrules", ".github/copilot-instructions.md", "GEMINI.md", ".windsurfrules"];
@@ -170,10 +171,13 @@ export function overruleOf(rows: string[], file: string): { kind: "false-positiv
   const ends = risks.map((l) => l.match(/until\s+(\d{4}-\d\d-\d\d)/i)?.[1]);
   const until = ends.every(Boolean) ? (ends as string[]).sort()[0] : undefined;
   // More than 90 days from the day it was recorded needs the standard to state that limit.
+  // The day it was recorded is a date in the row other than the end date, or failing that
+  // the date the review record's name starts with; a row with neither can't show it is
+  // within the cap, so it is treated as over it.
   const long = risks.some((l) => {
-    const from = l.match(/\b(\d{4}-\d\d-\d\d)\b/)?.[1];
     const to = l.match(/until\s+(\d{4}-\d\d-\d\d)/i)?.[1];
-    return !!from && !!to && (Date.parse(to) - Date.parse(from)) / 86_400_000 > 90;
+    const from = [...l.replace(/until\s+\d{4}-\d\d-\d\d/gi, "").replace(name, "").matchAll(/\b(\d{4}-\d\d-\d\d)\b/g)].map((m) => m[1] as string).sort()[0] ?? name.match(/^(\d{4}-\d\d-\d\d)/)?.[1];
+    return !to || !from || (Date.parse(to) - Date.parse(from)) / 86_400_000 > 90;
   });
   // The 90-day cap holds: a longer risk does not count (a standard that states another
   // limit is something the tool can't read; the owner attaches proof for the gate).
@@ -225,7 +229,7 @@ export function peerReview(root: string): CheckResult {
     const rule = blocked ? overruleOf(overruleRows, f) : null;
     const overruled = !!rule?.live;
     if (overruled) overruledCount++;
-    if (rule?.kind === "risk") (rule.live ? risks : expired).push(`${f.split("/").pop()}${rule.until ? ` until ${rule.until}` : ", no end date"}${rule.long ? " (more than 90 days after it was recorded: not counted; shorten it, or attach proof that the standard states a longer limit)" : ""}`);
+    if (rule?.kind === "risk") (rule.live ? risks : expired).push(`${f.split("/").pop()}${rule.until ? ` until ${rule.until}` : ", no end date"}${rule.until && rule.long ? " (more than 90 days after it was recorded, or no recorded date: not counted; shorten it, or attach proof that the standard states a longer limit)" : ""}`);
     // A push reviewed twice (a second look after a fix) is one push; a planted-fault
     // record is a drill, not a push.
     const name = f.split("/").pop() ?? f;

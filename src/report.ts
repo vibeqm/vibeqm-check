@@ -104,7 +104,7 @@ export function parts(results: CheckResult[]): Parts {
 
 /** What the fact checks cover, said with every result so a level is not read as more than it is. */
 export const COVERAGE =
-  "This tool runs the fact checks of the 13 Level 2 gates (the README and the formatter configuration the specification also lists at Level 2 are not checked) and lists every Level 3 gate, checking about half of them from the repository (the rest need proof a person attaches); Levels 4 and 5 are not checked. The judgment questions, a second model and a countersignature are the rest of an assessment.";
+  "This tool runs the fact checks of the 13 Level 2 gates (a formatter, which the specification recommends at Level 2, is not checked) and lists every Level 3 gate, checking about half of them from the repository (the rest need proof a person attaches); Levels 4 and 5 are not checked. The judgment questions, a second model and a countersignature are the rest of an assessment.";
 
 export const PRIVACY =
   "Read-only and private: this check changes no file in the repository (the tool writes only what you ask for: a report with --out, the starter files that init lists and you confirm, or the file `vibeqm-check numbers` writes, VibeQM/metrics/NUMBERS.md) and sends nothing to us (no account, no telemetry). If the GitHub CLI is logged in, it asks GitHub, with your own login, for this repository's CI runs, pull requests and branch rules; --offline turns that off.";

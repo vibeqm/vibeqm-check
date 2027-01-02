@@ -5,7 +5,8 @@ import { join, relative } from "node:path";
 import { commitSizes, git, median } from "../git.js";
 import { branchRules, defaultBranchRuns, latestRuns, mergedPullRequests } from "../host.js";
 import { blanksNote, CHECK_COMMANDS, code, committedSettings, delegated, placeholders, pushRanges, RULES_FILES } from "./basics.js";
-import { type CheckResult, today } from "../types.js";
+import { today } from "../clock.js";
+import type { CheckResult } from "../types.js";
 
 const SMALL_BATCH_LIMIT = 400; // ASSESSOR §2: median changed lines per merged change
 const SAMPLE = 100;
@@ -161,7 +162,7 @@ function blockingHooks(root: string, idle: string[] = []): Hook[] {
 
 /** The owner's dated exception for failing checks on the main branch (DEC-186): a table
  * row in a committed VibeQM record or TAILORING.md with four filled cells: the checks
- * on main, the reason, who decided and when (a date), and "until YYYY-MM-DD". A bare
+ * on main, the reason, "decided by NAME, YYYY-MM-DD", and "until YYYY-MM-DD". A bare
  * sentence excuses nothing. */
 function mainException(root: string): string | null {
   const files = (git(root, ["ls-files", "--", "VibeQM", "tailoring", "TAILORING.md"]) ?? "").split("\n").filter((f) => /\.md$/i.test(f));
@@ -176,7 +177,8 @@ function mainException(root: string): string | null {
       if (!line.trim().startsWith("|") || !/checks? on (the )?main/i.test(line)) continue;
       const cells = line.split("|").map((c) => c.trim()).filter(Boolean);
       const until = line.match(/until\s+(\d{4}-\d\d-\d\d)/i)?.[1];
-      const decided = cells.some((c) => !/until\s+\d{4}/i.test(c) && /\b\d{4}-\d\d-\d\d\b/.test(c) && /[A-Za-z]{2,}/.test(c.replace(/\d{4}-\d\d-\d\d/, "")));
+      // Who decided and when, said as such: "decided by NAME, YYYY-MM-DD".
+      const decided = cells.some((c) => /\bdecided by\s+\S[^,|]*,\s*\d{4}-\d\d-\d\d\b/i.test(c));
       if (cells.length >= 4 && decided && until && until >= today()) return `${f}, until ${until}`;
     }
   }

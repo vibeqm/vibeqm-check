@@ -6,6 +6,7 @@ import { join } from "node:path";
 import { test } from "node:test";
 
 process.env.VQM_OFFLINE = "1"; // the tests never ask a code host
+import { setTodayForTests } from "../src/clock.js";
 import { agentRulesFile, checksBeforeMerge, deniesNoVerify, ownerPerChange, smallBatches } from "../src/checks/level2.js";
 import { prime } from "../src/host.js";
 import { levelReached } from "../src/report.js";
@@ -88,17 +89,17 @@ test("checks before merge: a hook that runs a check counts; `exit 0` does not; C
   // The newest finished run of each workflow decides; a cancelled or running one says nothing.
   prime(root, { runs: [run(""), run("cancelled"), run("failure"), run("success", "ci", "2026-12-01T10:00:00Z")] });
   // The owner's dated exception (committed at the start of this test) excuses it until its date.
-  process.env.VQM_TODAY = "2027-01-15";
+  setTodayForTests("2027-01-15");
   try {
     const excused = checksBeforeMerge(root);
     assert.equal(excused.status, "met");
     assert.match(excused.evidence, /excused by the owner's dated exception \(VibeQM\/tailoring\/TAILORING\.md, until 2027-01-31\)/);
-    process.env.VQM_TODAY = "2027-02-01";
+    setTodayForTests("2027-02-01");
     const red = checksBeforeMerge(root);
     assert.equal(red.status, "not-met");
     assert.match(red.evidence, /the latest checks on the main branch are failing: ci \(2026-12-20, abcdef1\)/);
   } finally {
-    delete process.env.VQM_TODAY;
+    setTodayForTests(null);
   }
 });
 

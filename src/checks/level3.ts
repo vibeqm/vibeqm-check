@@ -28,7 +28,7 @@ function mdFiles(dir: string): string[] {
 export function oneWrittenStandard(root: string): CheckResult {
   const gate = "One written standard";
   if (existsSync(join(vibeqm(root), "README.md"))) return r3(gate, "met", "VibeQM/README.md indexes the project's standard documents");
-  return r3(gate, "not-visible", "no VibeQM/ folder; if the standard lives elsewhere (a shared standards repo), attach proof");
+  return r3(gate, "not-visible", "no VibeQM/README.md indexing the project's standard documents; if the standard lives elsewhere (a shared standards repo), attach proof");
 }
 
 export function standardIsFollowed(_root: string): CheckResult {
@@ -267,12 +267,13 @@ export const dataClassification = (root: string) =>
     "Data classification and retention",
     /data[ _-]?classification|classification and retention/i,
     [
-      [/\b(public|internal|confidential|personal)\b|\bkeeps? no data\b/i, "the kinds of data it keeps (public, internal, confidential, personal), or that it keeps no data"],
-      [/\b(retain\w*|retention|kept for)\b|\bkeeps? no data\b/i, "how long each kind of data is kept"],
-      [/\b(delet\w*|eras\w*)\b|\bkeeps? no data\b/i, "how it is deleted"],
-      [/\b(encrypt\w*)\b|\bkeeps? no data\b/i, "that confidential and personal data are encrypted in transit and at rest"],
+      [/\b(public|internal|confidential|personal)\b|\bkeeps? (no data|none)\b/i, "the kinds of data it keeps (public, internal, confidential, personal), or that it keeps no data"],
+      [/\b(stored|lives?|held|kept) (in|on|at)\b|\bkeeps? (no data|none)\b/i, "where each kind lives (stored in, kept on …)"],
+      [/\b(retain\w*|retention|kept for)\b|\bkeeps? (no data|none)\b/i, "how long each kind of data is kept"],
+      [/\b(delet\w*|eras\w*)\b|\bkeeps? (no data|none)\b/i, "how it is deleted"],
+      [/\b(encrypt\w*)\b|\bkeeps? (no data|none)\b/i, "that confidential and personal data are encrypted in transit and at rest"],
     ],
-    "no data classification: the kinds of data the product keeps, where each lives, how long it is kept and how it is deleted; or a statement that it keeps none",
+    "no data classification: the kinds of data the product keeps, where each lives, how long it is kept and how it is deleted; or a statement that it keeps no data",
     "check the code keeps no data the classification doesn't name",
     false,
   );
@@ -280,13 +281,11 @@ export const dataClassification = (root: string) =>
 export function securityContact(root: string): CheckResult {
   const gate = "Security contact";
   const files = (git(root, ["ls-files", "--", "SECURITY.md", ".github/SECURITY.md", "docs/SECURITY.md"]) ?? "").split("\n").filter(Boolean);
-  for (const f of files) {
-    const text = readFileSync(join(root, f), "utf8");
-    // A route to report through, said as one: an address or link on a line about reporting.
-    const route = /[\w.+-]+@[\w-]+\.[\w.-]+|https?:\/\/\S+|security advisor/i;
-    if (text.split(/\n\s*\n/).some((para) => /\b(report\w*|disclos\w*|vulnerabilit\w*)\b/i.test(para) && route.test(para))) return r3(gate, "met", `${f} says how to report a vulnerability (where the product has customers, check it says how fast they are told about an incident)`);
-    return r3(gate, "not-met", `${f} gives no address, link or advisory form to report a vulnerability to`);
-  }
+  // A route to report through, said as one: an address or link in a paragraph about reporting.
+  const route = /[\w.+-]+@[\w-]+\.[\w.-]+|https?:\/\/\S+|security advisor/i;
+  const hit = files.find((f) => readFileSync(join(root, f), "utf8").split(/\n\s*\n/).some((para) => /\b(report\w*|disclos\w*|vulnerabilit\w*)\b/i.test(para) && route.test(para)));
+  if (hit) return r3(gate, "met", `${hit} says how to report a vulnerability (where the product has customers, check it says how fast they are told about an incident)`);
+  if (files.length) return r3(gate, "not-met", `${files.join(", ")} gives no address, link or advisory form to report a vulnerability to`);
   return r3(gate, "not-met", "no SECURITY.md (at the root, in .github/ or in docs/) saying how to report a vulnerability");
 }
 

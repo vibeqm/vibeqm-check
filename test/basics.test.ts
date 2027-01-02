@@ -6,6 +6,7 @@ import { dirname, join } from "node:path";
 import { test } from "node:test";
 
 process.env.VQM_OFFLINE = "1"; // the tests never ask a code host
+import { setTodayForTests } from "../src/clock.js";
 
 import { configurationBasics, devApartFromProd, diagrams, peerReview, placeholders, releaseTags, requirementsFirst, securityBeforePush, threeEnvironments, verificationTools } from "../src/checks/basics.js";
 import { agentPermissions, agentRulesFile } from "../src/checks/level2.js";
@@ -412,25 +413,28 @@ test("peer review: an accepted risk counts until its end date, then the change i
   };
   add("2026-12-01_0900_abc.deepseek.md", `<!-- push review · ${base.slice(0, 10)}..${head.slice(0, 10)} -->\n<!-- model: deepseek-v4-pro:cloud · stage: push · 2026-12-01 09:00 -->\n\nCORRECTNESS: the audit check became a warning.\n\nVERDICT: BLOCK\n`);
   const row = (rest: string) => `| Review | Date | Finding | Why | Owner's decision | Who |\n|:--|:--|:--|:--|:--|:--|\n| 2026-12-01_0900_abc.deepseek.md | 2026-12-01 | check became a warning | ${rest} | «keep it a warning» | the owner |\n`;
-  process.env.VQM_TODAY = "2026-12-15";
+  setTodayForTests("2026-12-15");
   try {
     add("OVERRULED.md", row("accepted risk until 2027-02-15: older books catch up at their next visit"));
     const live = peerReview(root);
     assert.match(live.evidence, /12 of 12 pushed changes were covered by a review; 1 blocking review overruled by the owner \(0 as a false positive, 1 as an accepted risk: 2026-12-01_0900_abc\.deepseek\.md until 2027-02-15\)/);
-    process.env.VQM_TODAY = "2027-02-16";
+    setTodayForTests("2027-02-16");
     const lapsed = peerReview(root);
     assert.notEqual(lapsed.status, "met");
     assert.match(lapsed.evidence, /accepted risk past its end date or its limit, no longer counted as reviewed until it is fixed or renewed: 2026-12-01_0900_abc\.deepseek\.md until 2027-02-15/);
     // No end date is no accepted risk; more than 90 days is named.
     add("OVERRULED.md", row("accepted risk, no date"));
     assert.match(peerReview(root).evidence, /no end date/);
-    process.env.VQM_TODAY = "2026-12-15";
+    setTodayForTests("2026-12-15");
     add("OVERRULED.md", row("accepted risk until 2027-06-01"));
     const long = peerReview(root);
     assert.notEqual(long.status, "met");
-    assert.match(long.evidence, /until 2027-06-01 \(more than 90 days after it was recorded: not counted/);
+    assert.match(long.evidence, /until 2027-06-01 \(more than 90 days after it was recorded, or no recorded date: not counted/);
+    // A row with no date but the end date falls back to the date in the record's name.
+    add("OVERRULED.md", "| 2026-12-01_0900_abc.deepseek.md | check became a warning | accepted risk until 2099-01-01 | «keep it» | the owner |\n");
+    assert.match(peerReview(root).evidence, /until 2099-01-01 \(more than 90 days/);
   } finally {
-    delete process.env.VQM_TODAY;
+    setTodayForTests(null);
   }
 });
 

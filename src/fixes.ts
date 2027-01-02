@@ -298,7 +298,7 @@ const FIXES: Record<string, (r: CheckResult) => FixBody> = {
       : [
       "Find the project's real test or build command (package.json scripts, Makefile, pyproject, etc.).",
       "Add `.githooks/pre-commit` that runs it and exits non-zero on failure; `chmod +x` it; run `git config core.hooksPath .githooks`.",
-      "From v0.5 the latest checks on the main branch must be passing: if the gate says they are failing, fix the main branch first. Only the person can excuse it, with a table row in `VibeQM/tailoring/TAILORING.md`: `| checks on main | the reason | decided by NAME, DATE | until YYYY-MM-DD |`.",
+      "From v0.5 the latest checks on the main branch must be passing: if the gate says they are failing, fix the main branch first. Only the person can excuse it, with a table row in `VibeQM/tailoring/TAILORING.md`: `| checks on main | the reason | decided by NAME, YYYY-MM-DD | until YYYY-MM-DD |`.",
       "If one person pushes straight to the main branch through the hook, every blocking check CI runs (tests, lint, the security scan) also runs in the hook: a check that runs only on the host runs after the change has landed.",
       "If the repo has CI, also make that check required for merging on the host. On GitHub, required checks on a private repository need a paid plan (Pro or Team); on the free plan, rely on the blocking hook plus a CI job that fails loudly, and say so in the rules file.",
       "Commit the hook so other clones get it, and mention `git config core.hooksPath .githooks` in the rules file: the setting is local to each clone, so a fresh clone has no gate until someone runs it.",
