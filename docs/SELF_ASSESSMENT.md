@@ -38,7 +38,7 @@ Verify: Run `vibeqm-check` again; the gate should read Met.
 
 ### Provenance: Not met (~10 min; your AI agent can do it)
 
-Found: 11 of 66 sampled commits name a model and version in a trailer (e.g. "Model: claude-opus-5-5")
+Found: 12 of 67 sampled commits name a model and version in a trailer (e.g. "Model: claude-opus-5-5")
 
 Why: When a bug appears, you need to know which model and version wrote that code.
 
@@ -72,7 +72,7 @@ Verify: Run `vibeqm-check` again; the gate should read Met.
 
 ### Change trailers: Not met (~15 min; your AI agent can do it)
 
-Found: 12 of 20 sampled changes carry Requirement: and a valid Origin: (ai-recommended, person-override, person-request); 1 of 1 person-override changes name a Decision:; whether each trailer resolves to a real record is a judgment question
+Found: 13 of 20 sampled changes carry Requirement: and a valid Origin: (ai-recommended, person-override, person-request); 1 of 1 person-override changes name a Decision:; whether each trailer resolves to a real record is a judgment question
 
 Why: A commit should lead back to why it was made: which requirement, which decision, and whether the person took the AI's recommendation or overruled it.
 
@@ -411,20 +411,20 @@ _Already set up another repository with vibeqm-check? Reuse it: your agent can c
 | 2 | Agent rules file | Met | AGENTS.md (39 lines) |
 | 2 | Version control + merge path | Met | 7 merge commits in the last 100 (e.g. f973880) |
 | 2 | Checks before merge | Met | CI workflows: self-check.yml; blocking git hook pre-commit runs `make check`: committed in the repository (.githooks/pre-commit); each clone enables it with `git config core.hooksPath`; blocking git hook pre-push runs `make check`: committed in the repository (.githooks/pre-push); each clone enables it with `git config core.hooksPath`; warning: semgrep, npm audit run on the host only, after the push; with a hook as the merge path the blocking checks run before it; latest checks on the main branch passing (Dependabot Updates, self-check; read from the host) |
-| 2 | Small batches | Met | median 19 changed lines per commit over the last 66 commits (limit 400); warning: 1 reviewed push over 1000 changed lines (ab2915c (1340 lines)): a review of that much at once is less reliable |
+| 2 | Small batches | Met | median 20 changed lines per commit over the last 67 commits (limit 400); warning: 1 reviewed push over 1000 changed lines (ab2915c (1340 lines)): a review of that much at once is less reliable |
 | 2 | Agent permissions | Met | 35 deny rules in .claude/settings.json; also 15 deny rules in ~/.claude/settings.json (this machine only) |
-| 2 | Owner per change | Met | all 66 sampled commits have a human owner: Eduardo Sanchez <581165+edsanz@users.noreply.github.com>, Eduardo Sanchez <edsanz@gmail.com>; 16 of them written with an AI agent (per their trailers), owned by that author |
+| 2 | Owner per change | Met | all 67 sampled commits have a human owner: Eduardo Sanchez <581165+edsanz@users.noreply.github.com>, Eduardo Sanchez <edsanz@gmail.com>; 17 of them written with an AI agent (per their trailers), owned by that author |
 | 2 | Checks seen to fail | Met | CI run 43908634907 (self-check) failed on the default branch on 2026-11-16; a later run, 43930971266, passed (read from the host) |
 | 2 | Requirements first | Met | requirements or issue templates in the repository: .github/ISSUE_TEMPLATE/bug.yml, .github/ISSUE_TEMPLATE/config.yml, .github/ISSUE_TEMPLATE/wrong-result.yml…. Whether each change traces to one is a judgment question of the full assessment |
-| 2 | Peer review on every change | Met | since review began (64bcb59, 2026-10-21), 43 of 43 pushed changes were covered by a review (4 not pushed yet, due at the next push); 1 blocking review overruled by the owner as a false positive (reviews/push/OVERRULED.md; whether each overrule holds up is a judgment question) (a push review, a reviewed pull request, or a trailer with a review record); the reviewer blocked 12 of 43 reviewed pushes, and a passing review followed (2026-10-21_2103_16481a7d81-2.deepseek.md); earlier history is not claimed |
+| 2 | Peer review on every change | Met | since review began (64bcb59, 2026-10-21), 43 of 43 pushed changes were covered by a review (5 not pushed yet, due at the next push); 1 blocking review overruled by the owner as a false positive (reviews/push/OVERRULED.md; whether each overrule holds up is a judgment question) (a push review, a reviewed pull request, or a trailer with a review record); the reviewer blocked 14 of 44 reviewed pushes, and a passing review followed (2026-10-21_2134_39154a1aec-1.deepseek.md); earlier history is not claimed |
 | 2 | Verification on every change | Met | linter or static-analysis configuration: biome.json, tsconfig strict mode, `biome lint` runs in a hook or CI; a hook or CI job runs `biome lint` (that a failure blocks the change is the "Checks before merge" gate) |
 | 2 | Security review before push | Met | secret scanning: gitleaks; security review of each change (an AI review or static security analysis): semgrep; dependency scan: npm audit, dependabot (whether it blocks on critical findings is a CI or host setting, not checked) |
 | 2 | Development apart from production | Met | environments: a note: docs/DEV_AND_PRODUCTION.md; confirmation before publishing live: AGENTS.md: "only after the person confirms in the session. Tag a release on `main` after the"; publish commands that stop for the person or are refused in .claude/settings.json: Bash(npm publish*), Bash(npm unpublish*), Bash(npx npm publish*)… |
 | 2 | Configuration basics | Met | package.json → package-lock.json; README.md; 15 release tag(s), pushed |
 | 3 | One written standard | Not visible | no VibeQM/README.md indexing the project's standard documents; if the standard lives elsewhere (a shared standards repo), attach proof |
 | 3 | Standard is followed | Not visible | needs an audit or check that can fail (script, CI job, enforced checklist) and its record; attach proof |
-| 3 | Provenance | Not met | 11 of 66 sampled commits name a model and version in a trailer (e.g. "Model: claude-opus-5-5") |
-| 3 | Change trailers | Not met | 12 of 20 sampled changes carry Requirement: and a valid Origin: (ai-recommended, person-override, person-request); 1 of 1 person-override changes name a Decision:; whether each trailer resolves to a real record is a judgment question |
+| 3 | Provenance | Not met | 12 of 67 sampled commits name a model and version in a trailer (e.g. "Model: claude-opus-5-5") |
+| 3 | Change trailers | Not met | 13 of 20 sampled changes carry Requirement: and a valid Origin: (ai-recommended, person-override, person-request); 1 of 1 person-override changes name a Decision:; whether each trailer resolves to a real record is a judgment question |
 | 3 | Preflight beyond green builds | Not visible | needs a gate that inspects real output (rendered pages, artifacts, smoke tests); attach proof |
 | 3 | Documentation standard | Not met | missing: requirements, decisions, plan, risks, quality, tailoring (a tailoring record may cover them) |
 | 3 | Critical rules enforced | Not visible | enforcement exists (35 deny rules in .claude/settings.json; 15 deny rules in ~/.claude/settings.json; git hooks at .githooks), but the mapping from each critical rule (covering every high-risk category) to its enforcement must be shown; attach proof |
@@ -474,7 +474,7 @@ Fix the gaps below in order: your own items first, then the person's, cheapest f
    - Note the pinned model in the model register (`VibeQM/`), and switch only after running your own checks on the new one.
    - Verify: Run `vibeqm-check` again; the gate should read Met.
 2. Provenance (~10 min; your AI agent can do it). When a bug appears, you need to know which model and version wrote that code.
-   - Found: 11 of 66 sampled commits name a model and version in a trailer (e.g. "Model: claude-opus-5-5")
+   - Found: 12 of 67 sampled commits name a model and version in a trailer (e.g. "Model: claude-opus-5-5")
    - Claude Code: set `"attribution": {"commit": "Model: <model id with version, e.g. claude-opus-5-5>"}` in `.claude/settings.json`, so every agent commit carries the trailer automatically.
    - Add a `commit-msg` hook that rejects commits without a `Model:` trailer (human-only commits can use `Model: none`).
    - Name the reviewing model too when another model reviewed the change (`Reviewed-by-model:`).
@@ -490,7 +490,7 @@ Fix the gaps below in order: your own items first, then the person's, cheapest f
    - If the evidence lives outside the repo, add an entry to `vqm-proof.json` (gate "Estimates against actuals", evidence with a link or log path, by, date). Only for something that really happened: ask the person to confirm before writing it.
    - Verify: Run `vibeqm-check` again; the gate should read Met.
 5. Change trailers (~15 min; your AI agent can do it). A commit should lead back to why it was made: which requirement, which decision, and whether the person took the AI's recommendation or overruled it.
-   - Found: 12 of 20 sampled changes carry Requirement: and a valid Origin: (ai-recommended, person-override, person-request); 1 of 1 person-override changes name a Decision:; whether each trailer resolves to a real record is a judgment question
+   - Found: 13 of 20 sampled changes carry Requirement: and a valid Origin: (ai-recommended, person-override, person-request); 1 of 1 person-override changes name a Decision:; whether each trailer resolves to a real record is a judgment question
    - Add to the rules file: every commit ends with the trailers `Requirement: <requirement or issue id>` and `Origin: ai-recommended | person-override | person-request`, plus `Decision: <decision record id>` when a decision governs the change (always, for person-override). The agent writes them; the person never has to.
    - Add a `commit-msg` hook, or a CI check on pull requests, that rejects a commit without `Requirement:` and a valid `Origin:`.
    - When the owner merges over a blocking review finding, record the finding, the reason and who decided (the pull request, or the decision log).

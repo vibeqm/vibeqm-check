@@ -169,6 +169,8 @@ test("the four Level 3 records of framework v0.4.12: a bare heading is not a reg
   mkdirSync(join(root, "docs"), { recursive: true });
   write("docs/SECURITY.md", "Report vulnerabilities to security@example.com\n");
   assert.equal(securityContact(root).status, "met");
+  write("docs/SECURITY.md", "# Reporting a vulnerability\n\nUse GitHub's private security advisory form.\n");
+  assert.equal(securityContact(root).status, "met");
   write("VibeQM/DATA_CLASSIFICATION.md", "# Data classification\n\nPersonal data (emails) is stored in the database, kept for 12 months, then deleted. It is encrypted at rest.\n");
   assert.match(dataClassification(root).evidence, /does not state: that confidential and personal data are encrypted in transit/);
   write("VibeQM/DATA_CLASSIFICATION.md", "# Data classification\n\nPersonal data (emails) is stored in the database, kept for 12 months, then deleted. It is encrypted in transit and at rest.\n");

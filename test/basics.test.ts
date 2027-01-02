@@ -395,11 +395,15 @@ test("peer review: a BLOCK the owner overruled as a false positive counts as rev
   assert.equal(r.status, "in-place");
   assert.match(r.evidence, /21 of 21 pushed changes were covered by a review; 1 blocking review overruled by the owner as a false positive/);
   assert.match(r.evidence, /has not been seen to catch anything/);
-  add("2026-11-24_0900_def.deepseek.md", block.replace("VERDICT: BLOCK", "VERDICT: BLOCK").replace("2026-11-23 18:05", "2026-11-24 09:00"));
+  add("2026-11-24_0900_def.deepseek.md", block.replace("2026-11-23 18:05", "2026-11-24 09:00"));
+  // A later pass of other work is not this block fixed.
+  const other = execFileSync("git", ["-C", root, "rev-parse", "HEAD~25", "HEAD~24"], { encoding: "utf8" }).trim().split("\n");
+  add("2026-11-24_0905_xyz.deepseek.md", `<!-- push review · ${other[0]!.slice(0, 10)}..${other[1]!.slice(0, 10)} -->\n<!-- model: deepseek-v4-pro:cloud · stage: push · 2026-11-24 09:05 -->\n\nNo findings.\n\nVERDICT: PASS\n`);
+  assert.match(peerReview(root).evidence, /has not been seen to catch anything/);
   add("2026-11-24_0910_def.deepseek.md", block.replace("SECURITY: settings grant write access.", "No findings.").replace("VERDICT: BLOCK", "VERDICT: PASS"));
   const caught = peerReview(root);
   assert.equal(caught.status, "met");
-  assert.match(caught.evidence, /the reviewer blocked 1 of 1 reviewed pushes, and a passing review followed/);
+  assert.match(caught.evidence, /the reviewer blocked 1 of 2 reviewed pushes, and a passing review followed/);
 });
 
 test("peer review: an accepted risk counts until its end date, then the change is unreviewed again (v0.5, DEC-190)", () => {
@@ -425,6 +429,9 @@ test("peer review: an accepted risk counts until its end date, then the change i
     // A renewal is a later row for the same finding: it is the one in force.
     add("OVERRULED.md", row("accepted risk until 2027-02-15: older books catch up") + "| 2026-12-01_0900_abc.deepseek.md | 2027-02-16 | check became a warning | accepted risk until 2027-04-30: renewed, two books left | «renew it» | the owner |\n");
     assert.match(peerReview(root).evidence, /1 as an accepted risk: 2026-12-01_0900_abc\.deepseek\.md until 2027-04-30\)/);
+    // A recorded date in the future can't shorten the risk.
+    add("OVERRULED.md", "| 2026-12-01_0900_abc.deepseek.md | 2027-12-01 | check became a warning | accepted risk until 2027-12-02 | «keep it» | the owner |\n");
+    assert.match(peerReview(root).evidence, /until 2027-12-02 \(more than 90 days after it was recorded, or no recorded date: not counted/);
     // No end date is no accepted risk; more than 90 days is named.
     add("OVERRULED.md", row("accepted risk, no date"));
     assert.match(peerReview(root).evidence, /no end date/);

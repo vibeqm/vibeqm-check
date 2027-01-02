@@ -282,9 +282,12 @@ export const dataClassification = (root: string) =>
 export function securityContact(root: string): CheckResult {
   const gate = "Security contact";
   const files = (git(root, ["ls-files", "--", "SECURITY.md", ".github/SECURITY.md", "docs/SECURITY.md"]) ?? "").split("\n").filter(Boolean);
-  // A route to report through, said as one: an address or link in a paragraph about reporting.
-  const route = /[\w.+-]+@[\w-]+\.[\w.-]+|https?:\/\/\S+|security advisor/i;
-  const hit = files.find((f) => readFileSync(join(root, f), "utf8").split(/\n\s*\n/).some((para) => /\b(report\w*|disclos\w*|vulnerabilit\w*)\b/i.test(para) && route.test(para)));
+  // A route to report through, said as one: an address, a link or the host's advisory
+  // form, within a few lines of the words about reporting (a heading and its paragraph).
+  const route = "(?:[\\w.+-]+@[\\w-]+\\.[\\w.-]+|https?:\\/\\/\\S+|security advis\\w*)";
+  const about = "\\b(?:report\\w*|disclos\\w*|vulnerabilit\\w*)\\b";
+  const near = new RegExp(`${about}[\\s\\S]{0,300}${route}|${route}[\\s\\S]{0,300}${about}`, "i");
+  const hit = files.find((f) => near.test(readFileSync(join(root, f), "utf8")));
   if (hit) return r3(gate, "met", `${hit} says how to report a vulnerability (where the product has customers, check it says how fast they are told about an incident)`);
   if (files.length) return r3(gate, "not-met", `${files.join(", ")} gives no address, link or advisory form to report a vulnerability to`);
   return r3(gate, "not-met", "no SECURITY.md (at the root, in .github/ or in docs/) saying how to report a vulnerability");

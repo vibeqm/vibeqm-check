@@ -6,7 +6,11 @@
 let fixed: string | null = null;
 
 /** Today as YYYY-MM-DD. */
-export const today = (): string => fixed ?? new Date().toISOString().slice(0, 10);
+export const today = (): string => {
+  if (fixed) return fixed;
+  const d = new Date(); // the machine's local calendar day, not UTC's
+  return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
+};
 
 /** For tests only: fix the date, or pass null to return to the machine's date. */
 export function setTodayForTests(date: string | null): void {

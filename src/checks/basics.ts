@@ -189,7 +189,8 @@ export function overruleOf(rows: string[], file: string): { kind: "false-positiv
   const long = risks.some((l) => {
     const to = l.match(/until\s+(\d{4}-\d\d-\d\d)/i)?.[1];
     const from = [...l.replace(/until\s+\d{4}-\d\d-\d\d/gi, "").replace(name, "").matchAll(/\b(\d{4}-\d\d-\d\d)\b/g)].map((m) => m[1] as string).sort()[0] ?? name.match(/^(\d{4}-\d\d-\d\d)/)?.[1];
-    return !to || !from || (Date.parse(to) - Date.parse(from)) / 86_400_000 > 90;
+    // A recorded date in the future, or after the end date, records nothing.
+    return !to || !from || from > today() || from > to || (Date.parse(to) - Date.parse(from)) / 86_400_000 > 90;
   });
   // The 90-day cap holds: a longer risk does not count (a standard that states another
   // limit is something the tool can't read; the owner attaches proof for the gate).
@@ -228,8 +229,8 @@ export function peerReview(root: string): CheckResult {
   const expired: string[] = [];
   // The reviewer has caught at least one thing (v0.5, DEC-190): a blocking review that a
   // later passing review followed, a pull request sent back, or one planted fault caught.
-  const blocks: string[] = [];
-  const passes: string[] = [];
+  const blocks: { name: string; from: string; to: string }[] = [];
+  const passes: { name: string; from: string; to: string }[] = [];
   const reviewedPushes = new Set<string>();
   const blockedPushes = new Set<string>();
   for (const f of reviewFiles) {
@@ -248,11 +249,10 @@ export function peerReview(root: string): CheckResult {
     if (push && !PLANTED.test(f)) {
       const range = `${push[1]}..${push[2]}`;
       reviewedPushes.add(range);
-      if (blocked && !rule) {
-        blockedPushes.add(range);
-        blocks.push(name);
-      }
-      if (passed) passes.push(name);
+      // Every block is a block; only one the owner did not overrule can be "then fixed".
+      if (blocked) blockedPushes.add(range);
+      if (blocked && !rule) blocks.push({ name, from: push[1] as string, to: push[2] as string });
+      if (passed) passes.push({ name, from: push[1] as string, to: push[2] as string });
     }
     if (push && vendorOf(model) && (passed || overruled)) {
       for (const h of (git(root, ["rev-list", `${push[1]}..${push[2]}`]) ?? "").split("\n").filter(Boolean)) pushPassed.set(h, vendorOf(model) as string);
@@ -328,8 +328,13 @@ export function peerReview(root: string): CheckResult {
     (overruledCount
       ? `; ${overruledCount} blocking review${overruledCount > 1 ? "s" : ""} overruled by the owner${risks.length ? ` (${overruledCount - risks.length} as a false positive, ${risks.length} as an accepted risk: ${risks.slice(0, 3).join(", ")})` : " as a false positive"} (reviews/push/OVERRULED.md; whether each overrule holds up is a judgment question)`
       : "") + lapsed;
-  // Records are named by date, so a later name is a later review.
-  const fixedBlock = blocks.find((b) => passes.some((p) => p > b));
+  // "Then fixed": a later passing review (records are named by date) of the same work: the
+  // same range, or a range whose tip descends from the blocked one. Where the blocked
+  // commits were rewritten before the push and no longer exist, the same starting point.
+  const exists = (h: string) => git(root, ["cat-file", "-e", `${h}^{commit}`]) !== null;
+  const follows = (b: { from: string; to: string }, p: { from: string; to: string }) =>
+    (p.from === b.from && p.to === b.to) || (exists(b.to) ? git(root, ["merge-base", "--is-ancestor", b.to, p.to]) !== null : p.from === b.from);
+  const fixedBlock = blocks.find((b) => passes.some((p) => p.name > b.name && follows(b, p)))?.name;
   const sentBack = (mergedPullRequests(root) ?? []).find((p) => p.reviews.some((v) => v.state === "CHANGES_REQUESTED" && v.author?.login && v.author.login !== p.author?.login));
   const planted = files.find((f) => PLANTED.test(f) && /VERDICT:\s*BLOCK\s*$/.test(read(root, f).trimEnd()));
   const caught = fixedBlock ? `the reviewer blocked ${blockedPushes.size} of ${reviewedPushes.size} reviewed pushes, and a passing review followed (${fixedBlock})` : sentBack ? `a reviewer sent pull request #${sentBack.number} back for changes` : planted ? `a planted fault the reviewer caught (${planted})` : "";
