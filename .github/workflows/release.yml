@@ -1,7 +1,8 @@
 name: release
 # Publishes vibeqm-check to npm by trusted publishing: npm accepts the package because
 # GitHub vouches for this workflow in this repository. No token or password is stored
-# anywhere. The job waits in the `npm` environment until the owner approves it.
+# anywhere. The owner approves a release by asking for it: a version tag is pushed only
+# on the owner's word. The `npm` environment accepts only `main` and version tags.
 on:
   push:
     tags: ["v*"]
