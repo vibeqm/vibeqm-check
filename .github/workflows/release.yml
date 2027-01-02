@@ -1,0 +1,41 @@
+name: release
+# Publishes vibeqm-check to npm by trusted publishing: npm accepts the package because
+# GitHub vouches for this workflow in this repository. No token or password is stored
+# anywhere. The job waits in the `npm` environment until the owner approves it.
+on:
+  push:
+    tags: ["v*"]
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: "An existing version tag to publish, such as v0.5.0"
+        required: true
+permissions:
+  contents: read
+jobs:
+  publish:
+    runs-on: ubuntu-latest
+    environment: npm
+    permissions:
+      contents: read
+      id-token: write   # the short-lived identity npm checks; it grants nothing else
+    env:
+      TAG: ${{ inputs.tag || github.ref_name }}
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+        with:
+          ref: refs/tags/${{ inputs.tag || github.ref_name }}
+          fetch-depth: 0   # the tests sample history
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4.4.0
+        with:
+          node-version: 24
+          registry-url: https://registry.npmjs.org
+      - name: the tag is a version tag, matches package.json, and is on main
+        run: |
+          case "$TAG" in v[0-9]*.[0-9]*.[0-9]*) ;; *) echo "not a version tag: $TAG"; exit 1 ;; esac
+          test "v$(node -p 'require("./package.json").version')" = "$TAG" || { echo "package.json does not say $TAG"; exit 1; }
+          git merge-base --is-ancestor HEAD origin/main || { echo "$TAG is not on main"; exit 1; }
+      - name: npm is new enough for trusted publishing (11.5.1 or later)
+        run: node -e 'const [a,b,c]=process.argv[1].split(".").map(Number); console.log("npm", process.argv[1]); process.exit(a>11||(a===11&&(b>5||(b===5&&c>=1)))?0:1)' "$(npm --version)"
+      - run: npm ci
+      - run: npm publish   # prepublishOnly runs the build and the tests first
