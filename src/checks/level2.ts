@@ -291,13 +291,14 @@ export function ownerPerChange(root: string): CheckResult {
   const authors = entries.map(([, a]) => a);
   if (!authors.length) return { level: 2, gate, status: "not-met", evidence: "no commits to sample" };
   // A bot's commit has an owner when a person approved or merged its pull request (v0.5).
-  const person = (login?: string | null) => !!login && !/\[bot\]|^app\/|dependabot|renovate|github-actions/i.test(login);
+  // One test for "an agent account", for commit authors and for host logins alike.
+  const isBot = (a: string) => /\[bot\]|^app\/|noreply@anthropic|claude|copilot|codex|dependabot|renovate|github-actions/i.test(a);
+  const person = (login?: string | null) => !!login && !isBot(login);
   const owned = new Set(
     (mergedPullRequests(root) ?? [])
       .filter((p) => (person(p.mergedBy?.login) && !p.mergedBy?.is_bot) || p.reviews.some((v) => v.state === "APPROVED" && person(v.author?.login)))
       .flatMap((p) => [...p.commits.map((c) => c.oid), ...(p.mergeCommit?.oid ? [p.mergeCommit.oid] : [])]),
   );
-  const isBot = (a: string) => /\[bot\]|noreply@anthropic|claude|copilot|codex/i.test(a);
   const approvedBots = entries.filter(([h, a]) => isBot(a) && owned.has(h)).length;
   const bots = entries.filter(([h, a]) => isBot(a) && !owned.has(h)).map(([, a]) => a);
   const people = new Set(authors.filter((a) => !isBot(a)));

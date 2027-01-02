@@ -242,7 +242,7 @@ export const accessRegister = (root: string) =>
     [
       [/\b(second factor|two[- ]factor|2FA|MFA|passkey)\b/i, "the second factor people sign in with"],
       [/\b(rotat\w*|expir\w*)\b/i, "how agent and CI keys expire or are rotated"],
-      [/\b(quarter\w*|review(ed)?\b[^\n]{0,40}\b20\d\d-\d\d-\d\d)/i, "the quarterly review, with its date"],
+      [/\b(review(?:ed)?|quarter\w*)\b[^\n]{0,80}\b20\d\d-\d\d-\d\d/i, "the quarterly review, with its date"],
     ],
     "no access register: every person, AI agent, CI job and service account that can reach production, customer data or the release channel, with what each can do, reviewed every quarter",
     "check it against the access the configuration shows: deploy keys, CI secrets, publish tokens, the agent's settings",
@@ -271,7 +271,8 @@ export const dataClassification = (root: string) =>
       [/\b(stored|lives?|held|kept) (in|on|at)\b|\bkeeps? (no data|none)\b/i, "where each kind lives (stored in, kept on …)"],
       [/\b(retain\w*|retention|kept for)\b|\bkeeps? (no data|none)\b/i, "how long each kind of data is kept"],
       [/\b(delet\w*|eras\w*)\b|\bkeeps? (no data|none)\b/i, "how it is deleted"],
-      [/\b(encrypt\w*)\b|\bkeeps? (no data|none)\b/i, "that confidential and personal data are encrypted in transit and at rest"],
+      [/\bencrypt\w*\b[\s\S]{0,200}\bin transit\b|\bin transit\b[\s\S]{0,200}\bencrypt\w*\b|\bkeeps? (no data|none)\b/i, "that confidential and personal data are encrypted in transit"],
+      [/\bencrypt\w*\b[\s\S]{0,200}\bat rest\b|\bat rest\b[\s\S]{0,200}\bencrypt\w*\b|\bkeeps? (no data|none)\b/i, "and encrypted at rest"],
     ],
     "no data classification: the kinds of data the product keeps, where each lives, how long it is kept and how it is deleted; or a statement that it keeps no data",
     "check the code keeps no data the classification doesn't name",

@@ -126,6 +126,8 @@ test("owner per change: a bot's commit is owned when a person approved or merged
   const pr = (mergedBy: string) => ({ number: 7, mergedAt: "2026-12-01T00:00:00Z", author: { login: "app/dependabot" }, mergedBy: { login: mergedBy }, mergeCommit: { oid }, reviews: [], commits: [] });
   prime(root, { prs: [pr("app/dependabot")] });
   assert.equal(ownerPerChange(root).status, "not-met");
+  prime(root, { prs: [pr("Copilot")] }); // an agent's login is not a person
+  assert.equal(ownerPerChange(root).status, "not-met");
   prime(root, { prs: [pr("ada")] });
   const r = ownerPerChange(root);
   assert.equal(r.status, "met");

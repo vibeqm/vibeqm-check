@@ -422,6 +422,9 @@ test("peer review: an accepted risk counts until its end date, then the change i
     const lapsed = peerReview(root);
     assert.notEqual(lapsed.status, "met");
     assert.match(lapsed.evidence, /accepted risk past its end date or its limit, no longer counted as reviewed until it is fixed or renewed: 2026-12-01_0900_abc\.deepseek\.md until 2027-02-15/);
+    // A renewal is a later row for the same finding: it is the one in force.
+    add("OVERRULED.md", row("accepted risk until 2027-02-15: older books catch up") + "| 2026-12-01_0900_abc.deepseek.md | 2027-02-16 | check became a warning | accepted risk until 2027-04-30: renewed, two books left | «renew it» | the owner |\n");
+    assert.match(peerReview(root).evidence, /1 as an accepted risk: 2026-12-01_0900_abc\.deepseek\.md until 2027-04-30\)/);
     // No end date is no accepted risk; more than 90 days is named.
     add("OVERRULED.md", row("accepted risk, no date"));
     assert.match(peerReview(root).evidence, /no end date/);

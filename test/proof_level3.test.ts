@@ -138,6 +138,9 @@ test("the four Level 3 records of framework v0.4.12: a bare heading is not a reg
   assert.equal(bare.status, "not-met");
   assert.match(bare.evidence, /names it but does not state: at least one entry \(a table row under its header, or a list item\); the second factor people sign in with; how agent and CI keys expire or are rotated; the quarterly review/);
   write("VibeQM/ACCESS_REGISTER.md", "# Access register\n\nSigns in with a passkey. The CI token is rotated every 90 days.\nReviewed every quarter; last review 2026-12-01, nothing removed.\n");
+  write("VibeQM/ACCESS_REGISTER.md", "# Access register\n\n- Ada: publish to npm\n\nPasskey. Keys rotated. Reviewed every quarter.\n");
+  assert.match(accessRegister(root).evidence, /does not state: the quarterly review, with its date/);
+  write("VibeQM/ACCESS_REGISTER.md", "# Access register\n\nSigns in with a passkey. The CI token is rotated every 90 days.\nReviewed every quarter; last review 2026-12-01, nothing removed.\n");
   // The parts without anyone listed are not a register.
   assert.match(accessRegister(root).evidence, /does not state: at least one entry/);
   write("VibeQM/ACCESS_REGISTER.md", "# Access register\n\n| Who | Can | Why |\n|:--|:--|:--|\n| Ada | publish to npm | maintainer |\n\nPeople sign in with a passkey. The CI token is rotated every 90 days.\nReviewed every quarter; last review 2026-12-01, nothing removed.\n");
@@ -166,6 +169,10 @@ test("the four Level 3 records of framework v0.4.12: a bare heading is not a reg
   mkdirSync(join(root, "docs"), { recursive: true });
   write("docs/SECURITY.md", "Report vulnerabilities to security@example.com\n");
   assert.equal(securityContact(root).status, "met");
+  write("VibeQM/DATA_CLASSIFICATION.md", "# Data classification\n\nPersonal data (emails) is stored in the database, kept for 12 months, then deleted. It is encrypted at rest.\n");
+  assert.match(dataClassification(root).evidence, /does not state: that confidential and personal data are encrypted in transit/);
+  write("VibeQM/DATA_CLASSIFICATION.md", "# Data classification\n\nPersonal data (emails) is stored in the database, kept for 12 months, then deleted. It is encrypted in transit and at rest.\n");
+  assert.equal(dataClassification(root).status, "met");
   write("VibeQM/DATA_CLASSIFICATION.md", "# Data classification\n\nThis product keeps none.\n");
   assert.equal(dataClassification(root).status, "met");
 });

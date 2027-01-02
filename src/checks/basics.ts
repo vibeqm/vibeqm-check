@@ -166,8 +166,20 @@ export function overruleOf(rows: string[], file: string): { kind: "false-positiv
   const name = file.split("/").pop() ?? file;
   const mine = rows.filter((l) => l.startsWith("|") && l.includes(name));
   if (!mine.length) return null;
-  const risks = mine.filter((l) => /accepted[- ]risk/i.test(l));
-  if (!risks.length) return { kind: "false-positive", live: true };
+  const all = mine.filter((l) => /accepted[- ]risk/i.test(l));
+  if (!all.length) return { kind: "false-positive", live: true };
+  // A renewal is a later row for the same finding (its finding cell repeated): the last
+  // row of each finding is the one in force. Two findings accepted in one review are two
+  // risks, and both must hold.
+  const finding = (l: string) =>
+    l
+      .split("|")
+      .map((c) => c.trim())
+      .filter((c) => c && !c.includes(name) && !/^\d{4}-\d\d-\d\d$/.test(c))[0]
+      ?.toLowerCase() ?? "";
+  const inForce = new Map<string, string>();
+  for (const l of all) inForce.set(finding(l), l);
+  const risks = [...inForce.values()];
   const ends = risks.map((l) => l.match(/until\s+(\d{4}-\d\d-\d\d)/i)?.[1]);
   const until = ends.every(Boolean) ? (ends as string[]).sort()[0] : undefined;
   // More than 90 days from the day it was recorded needs the standard to state that limit.
