@@ -136,20 +136,27 @@ test("the four Level 3 records of framework v0.4.12: a bare heading is not a reg
   write("VibeQM/ACCESS_REGISTER.md", "# Access register\n");
   const bare = accessRegister(root);
   assert.equal(bare.status, "not-met");
-  assert.match(bare.evidence, /names it but does not state: the second factor people sign in with; how agent and CI keys expire or are rotated; the quarterly review/);
-  write("VibeQM/ACCESS_REGISTER.md", "# Access register\n\nAda: publishes to npm, signs in with a passkey. The CI token is rotated every 90 days.\nReviewed every quarter; last review 2026-12-01, nothing removed.\n");
+  assert.match(bare.evidence, /names it but does not state: at least one entry \(a table row under its header, or a list item\); the second factor people sign in with; how agent and CI keys expire or are rotated; the quarterly review/);
+  write("VibeQM/ACCESS_REGISTER.md", "# Access register\n\nSigns in with a passkey. The CI token is rotated every 90 days.\nReviewed every quarter; last review 2026-12-01, nothing removed.\n");
+  // The parts without anyone listed are not a register.
+  assert.match(accessRegister(root).evidence, /does not state: at least one entry/);
+  write("VibeQM/ACCESS_REGISTER.md", "# Access register\n\n| Who | Can | Why |\n|:--|:--|:--|\n| Ada | publish to npm | maintainer |\n\nPeople sign in with a passkey. The CI token is rotated every 90 days.\nReviewed every quarter; last review 2026-12-01, nothing removed.\n");
   assert.equal(accessRegister(root).status, "met");
 
   assert.equal(vendorRegister(root).status, "not-met");
-  write("VibeQM/VENDOR_REGISTER.md", "# Vendor register\n\nAnthropic: receives the code. SOC 2 report on request. Does not train on it.\n");
+  write("VibeQM/VENDOR_REGISTER.md", "# Vendor register\n\nSOC 2. No training.\n");
+  assert.equal(vendorRegister(root).status, "not-met");
+  write("VibeQM/VENDOR_REGISTER.md", "# Vendor register\n\n- Anthropic: receives the code. SOC 2 report on request. Does not train on it.\n");
   assert.equal(vendorRegister(root).status, "met");
 
+  write("VibeQM/DATA_CLASSIFICATION.md", "# Data classification and retention\n\nThe service keeps no logs.\n");
   assert.equal(dataClassification(root).status, "not-met");
+
   write("VibeQM/DATA_CLASSIFICATION.md", "# Data classification and retention\n\nThe tool keeps no data: it reads a repository and writes a report.\n");
   assert.equal(dataClassification(root).status, "met");
 
   assert.equal(securityContact(root).status, "not-met");
-  write("SECURITY.md", "# Security\n\nWe take security seriously.\n");
+  write("SECURITY.md", "# Security\n\nWe take security seriously. Home page: https://example.com\n\nThanks.\n");
   assert.match(securityContact(root).evidence, /gives no address, link or advisory form/);
   write("SECURITY.md", "# Security\n\nReport a vulnerability through https://example.com/security/advisories/new\n");
   assert.equal(securityContact(root).status, "met");

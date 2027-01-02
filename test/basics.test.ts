@@ -398,7 +398,7 @@ test("peer review: a BLOCK the owner overruled as a false positive counts as rev
   add("2026-11-24_0910_def.deepseek.md", block.replace("SECURITY: settings grant write access.", "No findings.").replace("VERDICT: BLOCK", "VERDICT: PASS"));
   const caught = peerReview(root);
   assert.equal(caught.status, "met");
-  assert.match(caught.evidence, /the reviewer blocked 1 of 3 reviewed pushes, and a passing review followed/);
+  assert.match(caught.evidence, /the reviewer blocked 1 of 1 reviewed pushes, and a passing review followed/);
 });
 
 test("peer review: an accepted risk counts until its end date, then the change is unreviewed again (v0.5, DEC-190)", () => {
@@ -420,13 +420,15 @@ test("peer review: an accepted risk counts until its end date, then the change i
     process.env.VQM_TODAY = "2027-02-16";
     const lapsed = peerReview(root);
     assert.notEqual(lapsed.status, "met");
-    assert.match(lapsed.evidence, /accepted risk past its end date, no longer counted as reviewed until it is fixed or renewed: 2026-12-01_0900_abc\.deepseek\.md until 2027-02-15/);
+    assert.match(lapsed.evidence, /accepted risk past its end date or its limit, no longer counted as reviewed until it is fixed or renewed: 2026-12-01_0900_abc\.deepseek\.md until 2027-02-15/);
     // No end date is no accepted risk; more than 90 days is named.
     add("OVERRULED.md", row("accepted risk, no date"));
     assert.match(peerReview(root).evidence, /no end date/);
     process.env.VQM_TODAY = "2026-12-15";
     add("OVERRULED.md", row("accepted risk until 2027-06-01"));
-    assert.match(peerReview(root).evidence, /more than 90 days: the standard must state that limit/);
+    const long = peerReview(root);
+    assert.notEqual(long.status, "met");
+    assert.match(long.evidence, /until 2027-06-01 \(more than 90 days after it was recorded: not counted/);
   } finally {
     delete process.env.VQM_TODAY;
   }

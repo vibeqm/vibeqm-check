@@ -61,7 +61,7 @@ test("small batches: a tiny commit passes", () => {
 test("checks before merge: a hook that runs a check counts; `exit 0` does not; CI alone is not visible", () => {
   const root = repo();
   mkdirSync(join(root, "VibeQM", "tailoring"), { recursive: true });
-  writeFileSync(join(root, "VibeQM", "tailoring", "TAILORING.md"), "| TLR-009 | Checks on main may fail while the scanner is replaced | until 2027-01-31 |\n");
+  writeFileSync(join(root, "VibeQM", "tailoring", "TAILORING.md"), "Checks on main may fail until 2027-01-31.\n\n| What | Why | Decided | Until |\n|:--|:--|:--|:--|\n| checks on main | the scanner is being replaced | decided by Ada Person, 2027-01-10 | until 2027-01-31 |\n");
   execFileSync("git", ["-C", root, "add", "-A"]);
   execFileSync("git", ["-C", root, "commit", "-q", "-m", "exception"]);
   assert.equal(checksBeforeMerge(root).status, "not-met");

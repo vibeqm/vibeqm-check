@@ -219,9 +219,15 @@ export function aiBudget(root: string): CheckResult {
 
 /** A Level 3 register kept as a Markdown record under VibeQM/ (framework v0.4.12, DEC-183):
  * the file must name the register and hold the parts a bare heading would not. */
-function register(root: string, gate: string, name: RegExp, parts: [RegExp, string][], need: string, check: string): CheckResult {
+function register(root: string, gate: string, name: RegExp, parts: [RegExp, string][], need: string, check: string, entries = true): CheckResult {
   const named = mdFiles(vibeqm(root)).filter((p) => name.test(p) || name.test(readFileSync(p, "utf8")));
-  const missing = (p: string) => parts.filter(([re]) => !re.test(readFileSync(p, "utf8"))).map(([, what]) => what);
+  // A register lists something: at least one entry (a table row under its header, or a
+  // list item), unless the part itself says there is nothing to list.
+  const listed = (text: string) => text.split("\n").filter((l) => /^\s*\|/.test(l) && !/^\s*\|[\s:|-]+$/.test(l)).length >= 2 || /^\s*[-*]\s+\S/m.test(text);
+  const missing = (p: string) => {
+    const text = readFileSync(p, "utf8");
+    return [...(entries && !listed(text) ? ["at least one entry (a table row under its header, or a list item)"] : []), ...parts.filter(([re]) => !re.test(text)).map(([, what]) => what)];
+  };
   const hit = named.find((p) => !missing(p).length);
   if (hit) return r3(gate, "met", `${relative(root, hit)} (${check})`);
   if (named.length) return r3(gate, "not-met", `${relative(root, named[0]!)} names it but does not state: ${missing(named[0]!).join("; ")}`);
@@ -261,12 +267,14 @@ export const dataClassification = (root: string) =>
     "Data classification and retention",
     /data[ _-]?classification|classification and retention/i,
     [
-      [/\b(retain\w*|retention|kept for|keeps? no)\b/i, "how long each kind of data is kept"],
-      [/\b(delet\w*|eras\w*|keeps? no)\b/i, "how it is deleted"],
-      [/\b(encrypt\w*|keeps? no)\b/i, "that confidential and personal data are encrypted in transit and at rest"],
+      [/\b(public|internal|confidential|personal)\b|\bkeeps? no data\b/i, "the kinds of data it keeps (public, internal, confidential, personal), or that it keeps no data"],
+      [/\b(retain\w*|retention|kept for)\b|\bkeeps? no data\b/i, "how long each kind of data is kept"],
+      [/\b(delet\w*|eras\w*)\b|\bkeeps? no data\b/i, "how it is deleted"],
+      [/\b(encrypt\w*)\b|\bkeeps? no data\b/i, "that confidential and personal data are encrypted in transit and at rest"],
     ],
     "no data classification: the kinds of data the product keeps, where each lives, how long it is kept and how it is deleted; or a statement that it keeps none",
     "check the code keeps no data the classification doesn't name",
+    false,
   );
 
 export function securityContact(root: string): CheckResult {
@@ -274,7 +282,9 @@ export function securityContact(root: string): CheckResult {
   const files = (git(root, ["ls-files", "--", "SECURITY.md", ".github/SECURITY.md", "docs/SECURITY.md"]) ?? "").split("\n").filter(Boolean);
   for (const f of files) {
     const text = readFileSync(join(root, f), "utf8");
-    if (/[\w.+-]+@[\w-]+\.[\w.-]+|https?:\/\/\S+|security advisor/i.test(text)) return r3(gate, "met", `${f} says how to report a vulnerability (where the product has customers, check it says how fast they are told about an incident)`);
+    // A route to report through, said as one: an address or link on a line about reporting.
+    const route = /[\w.+-]+@[\w-]+\.[\w.-]+|https?:\/\/\S+|security advisor/i;
+    if (text.split(/\n\s*\n/).some((para) => /\b(report\w*|disclos\w*|vulnerabilit\w*)\b/i.test(para) && route.test(para))) return r3(gate, "met", `${f} says how to report a vulnerability (where the product has customers, check it says how fast they are told about an incident)`);
     return r3(gate, "not-met", `${f} gives no address, link or advisory form to report a vulnerability to`);
   }
   return r3(gate, "not-met", "no SECURITY.md (at the root, in .github/ or in docs/) saying how to report a vulnerability");

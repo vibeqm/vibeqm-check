@@ -159,9 +159,10 @@ function blockingHooks(root: string, idle: string[] = []): Hook[] {
   return found;
 }
 
-/** The owner's dated exception for failing checks on the main branch (DEC-186): a line
- * in a committed VibeQM record or TAILORING.md naming the checks on main, with a reason
- * and "until YYYY-MM-DD"; it excuses the gate until that date. */
+/** The owner's dated exception for failing checks on the main branch (DEC-186): a table
+ * row in a committed VibeQM record or TAILORING.md with four filled cells: the checks
+ * on main, the reason, who decided and when (a date), and "until YYYY-MM-DD". A bare
+ * sentence excuses nothing. */
 function mainException(root: string): string | null {
   const files = (git(root, ["ls-files", "--", "VibeQM", "tailoring", "TAILORING.md"]) ?? "").split("\n").filter((f) => /\.md$/i.test(f));
   for (const f of files) {
@@ -172,8 +173,11 @@ function mainException(root: string): string | null {
       continue;
     }
     for (const line of text.split("\n")) {
-      const until = /checks? on (the )?main/i.test(line) ? line.match(/until\s+(\d{4}-\d\d-\d\d)/i)?.[1] : undefined;
-      if (until && until >= today()) return `${f}, until ${until}`;
+      if (!line.trim().startsWith("|") || !/checks? on (the )?main/i.test(line)) continue;
+      const cells = line.split("|").map((c) => c.trim()).filter(Boolean);
+      const until = line.match(/until\s+(\d{4}-\d\d-\d\d)/i)?.[1];
+      const decided = cells.some((c) => !/until\s+\d{4}/i.test(c) && /\b\d{4}-\d\d-\d\d\b/.test(c) && /[A-Za-z]{2,}/.test(c.replace(/\d{4}-\d\d-\d\d/, "")));
+      if (cells.length >= 4 && decided && until && until >= today()) return `${f}, until ${until}`;
     }
   }
   return null;
@@ -190,7 +194,7 @@ function latestOnMain(root: string): { status: "met" | "not-met" | "not-visible"
   const what = failing.map((x) => `${x.workflowName} (${x.createdAt.slice(0, 10)}, ${x.headSha.slice(0, 7)})`).slice(0, 3).join(", ");
   const excused = mainException(root);
   if (excused) return { status: "met", note: `latest checks on the main branch are failing: ${what}; excused by the owner's dated exception (${excused})` };
-  return { status: "not-met", note: `the latest checks on the main branch are failing: ${what}. The gate is unmet until they pass again, or the owner records a dated exception (a line naming the checks on main, the reason and "until YYYY-MM-DD" in VibeQM/tailoring/TAILORING.md)` };
+  return { status: "not-met", note: `the latest checks on the main branch are failing: ${what}. The gate is unmet until they pass again, or the owner records a dated exception (a table row in VibeQM/tailoring/TAILORING.md: | checks on main | the reason | decided by NAME, DATE | until YYYY-MM-DD |)` };
 }
 
 const PUSH_TOOLS = ["semgrep", "codeql", "gitleaks", "bandit", "npm audit", "pip-audit", "trivy", "osv-scanner"];

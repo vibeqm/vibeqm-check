@@ -9,9 +9,11 @@ export type Status = "met" | "not-met" | "not-visible" | "in-place";
 /** The VibeQM framework version these checks follow; a claim names it (VQM_SPEC §13). */
 export const FRAMEWORK_VERSION = "0.5.0";
 
-/** Today as YYYY-MM-DD; `VQM_TODAY` fixes it for tests of dated records (an accepted
- * risk's end date, an exception's expiry). */
-export const today = (): string => (/^\d{4}-\d\d-\d\d$/.test(process.env.VQM_TODAY ?? "") ? (process.env.VQM_TODAY as string) : new Date().toISOString().slice(0, 10));
+/** Today as YYYY-MM-DD. `VQM_TODAY` fixes it only inside the test runner (which sets
+ * NODE_TEST_CONTEXT): outside it the variable is ignored, so nobody can run the tool
+ * with an earlier date to keep an expired accepted risk or exception alive. */
+export const today = (): string =>
+  process.env.NODE_TEST_CONTEXT && /^\d{4}-\d\d-\d\d$/.test(process.env.VQM_TODAY ?? "") ? (process.env.VQM_TODAY as string) : new Date().toISOString().slice(0, 10);
 
 export interface CheckResult {
   level: number;

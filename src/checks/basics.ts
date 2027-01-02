@@ -175,8 +175,11 @@ export function overruleOf(rows: string[], file: string): { kind: "false-positiv
     const to = l.match(/until\s+(\d{4}-\d\d-\d\d)/i)?.[1];
     return !!from && !!to && (Date.parse(to) - Date.parse(from)) / 86_400_000 > 90;
   });
-  return { kind: "risk", live: !!until && until >= today(), until, long };
+  // The 90-day cap holds: a longer risk does not count (a standard that states another
+  // limit is something the tool can't read; the owner attaches proof for the gate).
+  return { kind: "risk", live: !!until && until >= today() && !long, until, long };
 }
+const PLANTED = /(^|\/)reviews\/planted\/[^/]+\.md$/; // a planted-fault drill's record
 const MIN_SINCE = 10; // changes after adoption before review coverage counts (framework v0.4.9, DEC-166: was 20)
 
 /** Peer review on every change. A change counts as reviewed when it carries a
@@ -211,7 +214,8 @@ export function peerReview(root: string): CheckResult {
   // later passing review followed, a pull request sent back, or one planted fault caught.
   const blocks: string[] = [];
   const passes: string[] = [];
-  let pushReviews = 0;
+  const reviewedPushes = new Set<string>();
+  const blockedPushes = new Set<string>();
   for (const f of reviewFiles) {
     const text = read(root, f);
     const push = text.match(/push review · ([0-9a-f]{7,40})\.\.([0-9a-f]{7,40})/);
@@ -221,11 +225,19 @@ export function peerReview(root: string): CheckResult {
     const rule = blocked ? overruleOf(overruleRows, f) : null;
     const overruled = !!rule?.live;
     if (overruled) overruledCount++;
-    if (rule?.kind === "risk") (rule.live ? risks : expired).push(`${f.split("/").pop()}${rule.until ? ` until ${rule.until}` : ", no end date"}${rule.long ? " (more than 90 days: the standard must state that limit)" : ""}`);
-    if (push) pushReviews++;
+    if (rule?.kind === "risk") (rule.live ? risks : expired).push(`${f.split("/").pop()}${rule.until ? ` until ${rule.until}` : ", no end date"}${rule.long ? " (more than 90 days after it was recorded: not counted; shorten it, or attach proof that the standard states a longer limit)" : ""}`);
+    // A push reviewed twice (a second look after a fix) is one push; a planted-fault
+    // record is a drill, not a push.
     const name = f.split("/").pop() ?? f;
-    if (blocked && !rule) blocks.push(name);
-    if (passed) passes.push(name);
+    if (push && !PLANTED.test(f)) {
+      const range = `${push[1]}..${push[2]}`;
+      reviewedPushes.add(range);
+      if (blocked && !rule) {
+        blockedPushes.add(range);
+        blocks.push(name);
+      }
+      if (passed) passes.push(name);
+    }
     if (push && vendorOf(model) && (passed || overruled)) {
       for (const h of (git(root, ["rev-list", `${push[1]}..${push[2]}`]) ?? "").split("\n").filter(Boolean)) pushPassed.set(h, vendorOf(model) as string);
     }
@@ -271,7 +283,7 @@ export function peerReview(root: string): CheckResult {
   const firstAt = commits.map((c) => c.reviewed && !c.recordsOnly).lastIndexOf(true);
   if (firstAt < 0) {
     const trailers = commits.filter((c) => c.trailer).length;
-    return r(2, gate, "not-visible", `${trailers ? `${trailers} of the last ${commits.length} commits carry a \`Reviewed-by:\` trailer, but none has a matching review record (a review file in the commit, or one naming it)` : `no reviewed changes found in the last ${commits.length} commits (a \`Reviewed-by:\` trailer plus a review record, or a reviewed pull request)`}${expired.length ? `; accepted risk past its end date, no longer counted as reviewed until it is fixed or renewed: ${expired.slice(0, 3).join(", ")}` : ""}; ${need}`);
+    return r(2, gate, "not-visible", `${trailers ? `${trailers} of the last ${commits.length} commits carry a \`Reviewed-by:\` trailer, but none has a matching review record (a review file in the commit, or one naming it)` : `no reviewed changes found in the last ${commits.length} commits (a \`Reviewed-by:\` trailer plus a review record, or a reviewed pull request)`}${expired.length ? `; accepted risk past its end date or its limit, no longer counted as reviewed until it is fixed or renewed: ${expired.slice(0, 3).join(", ")}` : ""}; ${need}`);
   }
   // One unreviewed pushed change after adoption restarts the count at the next
   // reviewed change (DEC-148): the gate names the change that broke the run, and the
@@ -284,7 +296,7 @@ export function peerReview(root: string): CheckResult {
     const broke = window[brokeAt];
     const resumed = window.slice(0, brokeAt).map((c) => c.reviewed && !c.recordsOnly).lastIndexOf(true);
     const note = `${broke.short} (${broke.date}${broke.trailer ? ", trailer but no review record" : ""})`;
-    const gone = expired.length ? `; accepted risk past its end date, no longer counted as reviewed until it is fixed or renewed: ${expired.slice(0, 3).join(", ")}` : "";
+    const gone = expired.length ? `; accepted risk past its end date or its limit, no longer counted as reviewed until it is fixed or renewed: ${expired.slice(0, 3).join(", ")}` : "";
     if (resumed < 0) return r(2, gate, "not-met", `review began at ${commits[firstAt].short} (${commits[firstAt].date}), but the latest pushed change was not reviewed: ${note}; the count restarts at the next reviewed change${gone}`);
     startAt = resumed;
     restart = ` (restarted at ${window[resumed].short} after the unreviewed change ${note})`;
@@ -292,7 +304,7 @@ export function peerReview(root: string): CheckResult {
   const first = commits[startAt];
   const since = commits.slice(0, startAt + 1).filter((c) => !c.recordsOnly && due(c));
   const waiting = commits.slice(0, startAt + 1).filter((c) => !c.recordsOnly && !due(c) && !c.reviewed).length;
-  const lapsed = expired.length ? `; accepted risk past its end date, no longer counted as reviewed until it is fixed or renewed: ${expired.slice(0, 3).join(", ")}` : "";
+  const lapsed = expired.length ? `; accepted risk past its end date or its limit, no longer counted as reviewed until it is fixed or renewed: ${expired.slice(0, 3).join(", ")}` : "";
   const over =
     (overruledCount
       ? `; ${overruledCount} blocking review${overruledCount > 1 ? "s" : ""} overruled by the owner${risks.length ? ` (${overruledCount - risks.length} as a false positive, ${risks.length} as an accepted risk: ${risks.slice(0, 3).join(", ")})` : " as a false positive"} (reviews/push/OVERRULED.md; whether each overrule holds up is a judgment question)`
@@ -300,8 +312,8 @@ export function peerReview(root: string): CheckResult {
   // Records are named by date, so a later name is a later review.
   const fixedBlock = blocks.find((b) => passes.some((p) => p > b));
   const sentBack = (mergedPullRequests(root) ?? []).find((p) => p.reviews.some((v) => v.state === "CHANGES_REQUESTED" && v.author?.login && v.author.login !== p.author?.login));
-  const planted = files.find((f) => /planted/i.test(f) && /(^|\/)(reviews?|VibeQM)\//.test(f) && /\bcaught\b|VERDICT:\s*BLOCK/i.test(read(root, f)));
-  const caught = fixedBlock ? `the reviewer blocked ${blocks.length} of ${pushReviews} reviewed pushes, and a passing review followed (${fixedBlock})` : sentBack ? `a reviewer sent pull request #${sentBack.number} back for changes` : planted ? `a planted fault the reviewer caught (${planted})` : "";
+  const planted = files.find((f) => PLANTED.test(f) && /VERDICT:\s*BLOCK\s*$/.test(read(root, f).trimEnd()));
+  const caught = fixedBlock ? `the reviewer blocked ${blockedPushes.size} of ${reviewedPushes.size} reviewed pushes, and a passing review followed (${fixedBlock})` : sentBack ? `a reviewer sent pull request #${sentBack.number} back for changes` : planted ? `a planted fault the reviewer caught (${planted})` : "";
   const head = `since review began (${first.short}, ${first.date})${restart}, ${since.length} of ${since.length} pushed changes were covered by a review${waiting ? ` (${waiting} not pushed yet, due at the next push)` : ""}${over}`;
   if (since.length >= MIN_SINCE && !caught) {
     // Ten passes from a reviewer never seen to object show a habit, not a review.
