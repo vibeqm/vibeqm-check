@@ -3,12 +3,14 @@
 import { existsSync, readFileSync, readdirSync, realpathSync, statSync } from "node:fs";
 import { join, relative } from "node:path";
 import { commitSizes, git, median } from "../git.js";
-import { branchRules, defaultBranchRuns, mergedPullRequests } from "../host.js";
-import { blanksNote, CHECK_COMMANDS, code, committedSettings, delegated, placeholders, RULES_FILES } from "./basics.js";
+import { branchRules, defaultBranchRuns, latestRuns, mergedPullRequests } from "../host.js";
+import { blanksNote, CHECK_COMMANDS, code, committedSettings, delegated, placeholders, pushRanges, RULES_FILES } from "./basics.js";
+import { today } from "../clock.js";
 import type { CheckResult } from "../types.js";
 
 const SMALL_BATCH_LIMIT = 400; // ASSESSOR §2: median changed lines per merged change
 const SAMPLE = 100;
+const BIG_PUSH = 1000; // v0.5: a reviewed push over this many changed lines is named, as a warning (DEC-190)
 
 export function agentRulesFile(root: string): CheckResult {
   const present = RULES_FILES.filter((f) => existsSync(join(root, f)));
@@ -158,6 +160,48 @@ function blockingHooks(root: string, idle: string[] = []): Hook[] {
   return found;
 }
 
+/** The owner's dated exception for failing checks on the main branch (DEC-186): a table
+ * row in a committed VibeQM record or TAILORING.md with four filled cells: the checks
+ * on main, the reason, "decided by NAME, YYYY-MM-DD", and "until YYYY-MM-DD". A bare
+ * sentence excuses nothing. */
+function mainException(root: string): string | null {
+  const files = (git(root, ["ls-files", "--", "VibeQM", "tailoring", "TAILORING.md"]) ?? "").split("\n").filter((f) => /\.md$/i.test(f));
+  for (const f of files) {
+    let text = "";
+    try {
+      text = readFileSync(join(root, f), "utf8");
+    } catch {
+      continue;
+    }
+    for (const line of text.split("\n")) {
+      if (!line.trim().startsWith("|") || !/checks? on (the )?main/i.test(line)) continue;
+      const cells = line.split("|").map((c) => c.trim()).filter(Boolean);
+      const until = line.match(/until\s+(\d{4}-\d\d-\d\d)/i)?.[1];
+      // Who decided and when, said as such: "decided by NAME, YYYY-MM-DD".
+      const decided = cells.map((c) => c.match(/\bdecided by\s+\S[^,|]*,\s*(\d{4}-\d\d-\d\d)\b/i)?.[1]).find(Boolean);
+      // A decision dated in the future, or after the exception ends, records nothing.
+      if (cells.length >= 4 && decided && until && decided <= today() && decided <= until && until >= today()) return `${f}, until ${until}`;
+    }
+  }
+  return null;
+}
+
+/** From v0.5 the latest checks on the main branch must be passing (DEC-186): CI that is
+ * set up and failing protects nothing. Read from the host; unreadable is not visible. */
+function latestOnMain(root: string): { status: "met" | "not-met" | "not-visible"; note: string } {
+  const runs = latestRuns(root);
+  if (!runs) return { status: "not-visible", note: "whether the latest checks on the main branch are passing could not be read (offline, no GitHub CLI login, or another host): attach proof" };
+  if (!runs.length) return { status: "met", note: "no finished CI run on the main branch yet" };
+  const failing = runs.filter((x) => x.conclusion !== "success");
+  if (!failing.length) return { status: "met", note: `latest checks on the main branch passing (${runs.map((x) => x.workflowName).slice(0, 3).join(", ")}; read from the host)` };
+  const what = failing.map((x) => `${x.workflowName} (${x.createdAt.slice(0, 10)}, ${x.headSha.slice(0, 7)})`).slice(0, 3).join(", ");
+  const excused = mainException(root);
+  if (excused) return { status: "met", note: `latest checks on the main branch are failing: ${what}; excused by the owner's dated exception (${excused})` };
+  return { status: "not-met", note: `the latest checks on the main branch are failing: ${what}. The gate is unmet until they pass again, or the owner records a dated exception (a table row in VibeQM/tailoring/TAILORING.md: | checks on main | the reason | decided by NAME, DATE | until YYYY-MM-DD |)` };
+}
+
+const PUSH_TOOLS = ["semgrep", "codeql", "gitleaks", "bandit", "npm audit", "pip-audit", "trivy", "osv-scanner"];
+
 export function checksBeforeMerge(root: string): CheckResult {
   const gate = "Checks before merge";
   const evidence: string[] = [];
@@ -189,15 +233,44 @@ export function checksBeforeMerge(root: string): CheckResult {
   // host, read here when the GitHub CLI is logged in.
   const onlyCi = !evidence.some((e) => e.startsWith("blocking git hook"));
   const required = onlyCi ? branchRules(root)?.requiredChecks ?? [] : [];
-  if (onlyCi && required.length) {
-    return { level: 2, gate, status: "met", evidence: `${evidence.join("; ")}; the host requires ${required.slice(0, 3).join(", ")}${required.length > 3 ? "…" : ""} to pass before merging (read from the host with your login)` };
+  if (onlyCi && !required.length) {
+    return { level: 2, gate, status: "not-visible", evidence: `${evidence.join("; ")}. Whether failing CI blocks the merge is a host setting: this tool reads it when the GitHub CLI is logged in; otherwise a committed blocking hook makes it visible, or attach proof${notEnabled}` };
   }
-  return {
-    level: 2,
-    gate,
-    status: onlyCi ? "not-visible" : "met",
-    evidence: evidence.join("; ") + (onlyCi ? `. Whether failing CI blocks the merge is a host setting: this tool reads it when the GitHub CLI is logged in; otherwise a committed blocking hook makes it visible, or attach proof${notEnabled}` : ""),
-  };
+  if (onlyCi) evidence.push(`the host requires ${required.slice(0, 3).join(", ")}${required.length > 3 ? "…" : ""} to pass before merging (read from the host with your login)`);
+  // With a hook as the merge path, a check that runs only on the host runs after the
+  // change has landed (v0.5, DEC-190): name the ones the hooks leave out. A warning.
+  if (!onlyCi) {
+    const hooks = hooksDir(root);
+    const hookText = ["pre-commit", "pre-push"]
+      .map((n) => (hooks && existsSync(join(hooks, n)) ? readFileSync(join(hooks, n), "utf8") : ""))
+      .map((t) => t + "\n" + delegated(root, t))
+      .join("\n");
+    const ci = existsSync(workflows) ? readdirSync(workflows).filter((f) => /\.ya?ml$/.test(f)).map((f) => readFileSync(join(workflows, f), "utf8")).join("\n") : "";
+    const after = PUSH_TOOLS.filter((t) => ci.includes(t) && !hookText.includes(t));
+    if (after.length) evidence.push(`warning: ${after.join(", ")} ${after.length > 1 ? "run" : "runs"} on the host only, after the push; with a hook as the merge path the blocking checks run before it`);
+  }
+  // Nothing on the host to read when the repository has no workflow there.
+  const hasHostCi = existsSync(workflows) && readdirSync(workflows).some((f) => /\.ya?ml$/.test(f));
+  const main = hasHostCi ? latestOnMain(root) : null;
+  if (main?.status === "not-met") return { level: 2, gate, status: "not-met", evidence: `${main.note} (${evidence.join("; ")})` };
+  return { level: 2, gate, status: main?.status ?? "met", evidence: evidence.join("; ") + (main ? `; ${main.note}` : "") + notEnabled };
+}
+
+/** Reviewed pushes of more than 1,000 changed lines among the newest 50 records: a
+ * review of that much at once is less reliable. Named as a warning, never a fail. */
+function bigPushes(root: string): string {
+  // Several records can review the same push (a second look after a fix): count it once.
+  const seen = new Set<string>();
+  const big = pushRanges(root)
+    .sort((a, b) => (a.file < b.file ? 1 : -1))
+    .slice(0, 50)
+    .filter((p) => !seen.has(p.to) && !!seen.add(p.to))
+    .flatMap((p) => {
+      const stat = git(root, ["diff", "--shortstat", p.from, p.to]) ?? "";
+      const lines = [...stat.matchAll(/(\d+) (insertion|deletion)/g)].reduce((n, m) => n + Number(m[1]), 0);
+      return lines > BIG_PUSH ? [`${p.to.slice(0, 7)} (${lines} lines)`] : [];
+    });
+  return big.length ? `; warning: ${big.length} reviewed push${big.length > 1 ? "es" : ""} over ${BIG_PUSH} changed lines (${big.slice(0, 3).join(", ")}${big.length > 3 ? "…" : ""}): a review of that much at once is less reliable` : "";
 }
 
 export function smallBatches(root: string): CheckResult {
@@ -209,16 +282,27 @@ export function smallBatches(root: string): CheckResult {
     level: 2,
     gate,
     status: m <= SMALL_BATCH_LIMIT ? "met" : "not-met",
-    evidence: `median ${m} changed lines per commit over the last ${sizes.length} commits (limit ${SMALL_BATCH_LIMIT})`,
+    evidence: `median ${m} changed lines per commit over the last ${sizes.length} commits (limit ${SMALL_BATCH_LIMIT})${bigPushes(root)}`,
   };
 }
 
 export function ownerPerChange(root: string): CheckResult {
   const gate = "Owner per change";
-  const authors = (git(root, ["log", `-${SAMPLE}`, "--format=%an <%ae>"]) ?? "").split("\n").filter(Boolean);
+  const entries = (git(root, ["log", `-${SAMPLE}`, "--format=%H%x1f%an <%ae>"]) ?? "").split("\n").filter(Boolean).map((l) => l.split("\x1f") as [string, string]);
+  const authors = entries.map(([, a]) => a);
   if (!authors.length) return { level: 2, gate, status: "not-met", evidence: "no commits to sample" };
-  const bots = authors.filter((a) => /\[bot\]|noreply@anthropic|claude|copilot|codex/i.test(a));
-  const people = new Set(authors.filter((a) => !bots.includes(a)));
+  // A bot's commit has an owner when a person approved or merged its pull request (v0.5).
+  // One test for "an agent account", for commit authors and for host logins alike.
+  const isBot = (a: string) => /\[bot\]|^app\/|noreply@anthropic|claude|copilot|codex|dependabot|renovate|github-actions/i.test(a);
+  const person = (login?: string | null) => !!login && !isBot(login);
+  const owned = new Set(
+    (mergedPullRequests(root) ?? [])
+      .filter((p) => (person(p.mergedBy?.login) && !p.mergedBy?.is_bot) || p.reviews.some((v) => v.state === "APPROVED" && person(v.author?.login)))
+      .flatMap((p) => [...p.commits.map((c) => c.oid), ...(p.mergeCommit?.oid ? [p.mergeCommit.oid] : [])]),
+  );
+  const approvedBots = entries.filter(([h, a]) => isBot(a) && owned.has(h)).length;
+  const bots = entries.filter(([h, a]) => isBot(a) && !owned.has(h)).map(([, a]) => a);
+  const people = new Set(authors.filter((a) => !isBot(a)));
   // Agents often commit under the owner's name; their trailers say so. Ownership is then
   // explicit: the named author owns what the agent wrote.
   const agentWritten = (git(root, ["log", `-${SAMPLE}`, "--format=%(trailers:key=Co-Authored-By,key=Claude-Session,key=Generated-by,key=Model,valueonly,separator=;)%x1e"]) ?? "")
@@ -229,8 +313,8 @@ export function ownerPerChange(root: string): CheckResult {
     gate,
     status: bots.length ? "not-met" : "met",
     evidence: bots.length
-      ? `${bots.length} of ${authors.length} commits authored by an agent account (e.g. ${bots[0]}); each change needs a named human owner`
-      : `all ${authors.length} sampled commits have a human author: ${[...people].slice(0, 3).join(", ")}${agentWritten ? `; ${agentWritten} of them written with an AI agent (per their trailers), owned by that author` : ""}`,
+      ? `${bots.length} of ${authors.length} commits authored by an agent account (e.g. ${bots[0]}) with no pull request a person approved or merged; each change needs a named human owner`
+      : `all ${authors.length} sampled commits have a human owner: ${[...people].slice(0, 3).join(", ")}${approvedBots ? `; ${approvedBots} by an agent account, each in a pull request a person approved or merged` : ""}${agentWritten ? `; ${agentWritten} of them written with an AI agent (per their trailers), owned by that author` : ""}`,
   };
 }
 

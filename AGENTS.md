@@ -15,7 +15,8 @@ Notes for AI coding agents (and people) working on this repository.
   `--offline` turns that off. Tests never call the host (`VQM_OFFLINE`).
 - Every check needs an entry in `src/fixes.ts` (a test enforces it): why, steps that
   produce real evidence, how to verify, minutes.
-- Wording: "assessment" and "self-assessed"; the short name is "VibeQM".
+- Wording: the tool's own result is "self-checked" (fact checks only); "assessed" is kept
+  for the two-model, countersigned VibeQM assessment (framework v0.5); the short name is "VibeQM".
 - Build and test: `make check` (Biome lint, then `npm test`: tsc and node:test).
   Run: `node dist/src/cli.js <repo>`.
 - The Level 2 templates in `templates/level-2/` come from the companion repository:

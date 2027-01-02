@@ -22,7 +22,7 @@ test("the lead says how far the next level is, who does what, and what it earns;
   assert.match(out, /Already met, 1 of 3: Data boundary\./);
   assert.match(out, /Your AI agent can do all of them now \(about 25 minutes\)\./);
   assert.match(out.replace(/\n/g, " "), /Today's level: 2, Guarded\. Level 3 earns: the AI takes a task from an issue to a finished pull request/);
-  assert.match(out, /Claim: VibeQM v[\d.]+ self-assessed: Level 2, 2026-10-27, vibeqm-check \(fact checks only\); Level 3: 2 of 3 items open\./);
+  assert.match(out, /Claim: VibeQM v[\d.]+ self-checked: Level 2, 2026-10-27, vibeqm-check \(fact checks only\); Level 3: 2 of 3 items open\./);
   // The coverage note lives in the footer now, not on screen one.
   assert.ok(!out.includes("Levels 4 and 5 are not checked"));
   // Level 1 gets the same lead: the profile is for everyone, not only once Level 2 is met.
@@ -71,7 +71,7 @@ test("screen one leads with the answer: level, gap, minutes", () => {
   ];
   const out = terminalSummary("/home/someone/shop", results, "2026-10-13", wide);
   const lines = out.split("\n");
-  assert.equal(lines[0], "VibeQM self-assessment: shop, 2026-10-13");
+  assert.equal(lines[0], "VibeQM self-check: shop, 2026-10-13");
   assert.match(lines[1], /Read-only and private/);
   assert.equal(lines[3], "Nearly there: Level 2, Guarded, is 2 items away.");
   // 10 + 5 minutes for the two open gates, both the agent's.

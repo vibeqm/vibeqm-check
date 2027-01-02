@@ -6,6 +6,7 @@ import { dirname, join } from "node:path";
 import { test } from "node:test";
 
 process.env.VQM_OFFLINE = "1"; // the tests never ask a code host
+import { setTodayForTests } from "../src/clock.js";
 
 import { configurationBasics, devApartFromProd, diagrams, peerReview, placeholders, releaseTags, requirementsFirst, securityBeforePush, threeEnvironments, verificationTools } from "../src/checks/basics.js";
 import { agentPermissions, agentRulesFile } from "../src/checks/level2.js";
@@ -179,8 +180,20 @@ test("peer review: measured from adoption; needs 10 changes, then every one revi
   assert.deepEqual(few.progress, { done: 2, needed: 10, unit: "reviewed changes" });
   const person = { trailer: "Reviewed-by: A. Person <a@example.com>", record: true };
   assert.equal(peerReview(reviewedRepo([{}, ...Array(9).fill(person)])).status, "in-place");
-  const enough = peerReview(reviewedRepo([{}, ...Array(10).fill(person)]));
+  // Ten passes from a reviewer never seen to object are a habit, not yet a review (v0.5).
+  const quiet = reviewedRepo([{}, ...Array(10).fill(person)]);
+  const unproven = peerReview(quiet);
+  assert.equal(unproven.status, "in-place");
+  assert.match(unproven.evidence, /10 of 10 pushed changes were covered by a review; but the reviewer has not been seen to catch anything/);
+  assert.equal(unproven.progress, undefined);
+  // One planted fault the reviewer caught is enough.
+  mkdirSync(join(quiet, "reviews", "planted"), { recursive: true });
+  writeFileSync(join(quiet, "reviews", "planted", "2026-12-01.md"), "Planted: a weakened test.\n\nVERDICT: BLOCK\n");
+  execFileSync("git", ["-C", quiet, "add", "-A"]);
+  execFileSync("git", ["-C", quiet, "commit", "-q", "-m", "Planted-fault record"]);
+  const enough = peerReview(quiet);
   assert.equal(enough.status, "met");
+  assert.match(enough.evidence, /a planted fault the reviewer caught \(reviews\/planted\/2026-12-01\.md\)/);
   // An unreviewed change in the middle restarts the count at the next reviewed one, and is named.
   const gap = peerReview(reviewedRepo([GLM, {}, GLM]));
   assert.equal(gap.status, "in-place");
@@ -377,7 +390,80 @@ test("peer review: a BLOCK the owner overruled as a false positive counts as rev
   add("2026-11-23_1805_abc.deepseek.md", block);
   assert.notEqual(peerReview(root).status, "met");
   add("OVERRULED.md", "| Review | Date | Finding | Why false | Owner's decision | Who |\n|:--|:--|:--|:--|:--|:--|\n| 2026-11-23_1805_abc.deepseek.md | 2026-11-23 | grants write access | the lines are deny rules | «overrule it» | the owner |\n");
+  // The overrule makes the change count as reviewed; a false positive is not a catch.
   const r = peerReview(root);
-  assert.equal(r.status, "met");
-  assert.match(r.evidence, /1 blocking review overruled by the owner as a false positive/);
+  assert.equal(r.status, "in-place");
+  assert.match(r.evidence, /21 of 21 pushed changes were covered by a review; 1 blocking review overruled by the owner as a false positive/);
+  assert.match(r.evidence, /has not been seen to catch anything/);
+  add("2026-11-24_0900_def.deepseek.md", block.replace("2026-11-23 18:05", "2026-11-24 09:00"));
+  // A later pass of other work is not this block fixed.
+  const other = execFileSync("git", ["-C", root, "rev-parse", "HEAD~25", "HEAD~24"], { encoding: "utf8" }).trim().split("\n");
+  add("2026-11-24_0905_xyz.deepseek.md", `<!-- push review · ${other[0]!.slice(0, 10)}..${other[1]!.slice(0, 10)} -->\n<!-- model: deepseek-v4-pro:cloud · stage: push · 2026-11-24 09:05 -->\n\nNo findings.\n\nVERDICT: PASS\n`);
+  assert.match(peerReview(root).evidence, /has not been seen to catch anything/);
+  add("2026-11-24_0910_def.deepseek.md", block.replace("SECURITY: settings grant write access.", "No findings.").replace("VERDICT: BLOCK", "VERDICT: PASS"));
+  const caught = peerReview(root);
+  assert.equal(caught.status, "met");
+  assert.match(caught.evidence, /the reviewer blocked 1 of 2 reviewed pushes, and a passing review followed/);
+});
+
+test("peer review: an accepted risk counts until its end date, then the change is unreviewed again (v0.5, DEC-190)", () => {
+  const root = reviewedRepo([{}, ...Array(12).fill({ trailer: AUTHOR })]);
+  const [base, head] = [execFileSync("git", ["-C", root, "rev-parse", "HEAD~12"], { encoding: "utf8" }).trim(), execFileSync("git", ["-C", root, "rev-parse", "HEAD"], { encoding: "utf8" }).trim()];
+  const add = (name: string, text: string) => {
+    mkdirSync(join(root, "reviews", "push"), { recursive: true });
+    writeFileSync(join(root, "reviews", "push", name), text);
+    execFileSync("git", ["-C", root, "add", "-A"]);
+    execFileSync("git", ["-C", root, "commit", "-q", "-m", "Push review recorded"]);
+  };
+  add("2026-12-01_0900_abc.deepseek.md", `<!-- push review · ${base.slice(0, 10)}..${head.slice(0, 10)} -->\n<!-- model: deepseek-v4-pro:cloud · stage: push · 2026-12-01 09:00 -->\n\nCORRECTNESS: the audit check became a warning.\n\nVERDICT: BLOCK\n`);
+  const row = (rest: string) => `| Review | Date | Finding | Why | Owner's decision | Who |\n|:--|:--|:--|:--|:--|:--|\n| 2026-12-01_0900_abc.deepseek.md | 2026-12-01 | check became a warning | ${rest} | «keep it a warning» | the owner |\n`;
+  setTodayForTests("2026-12-15");
+  try {
+    add("OVERRULED.md", row("accepted risk until 2027-02-15: older books catch up at their next visit"));
+    const live = peerReview(root);
+    assert.match(live.evidence, /12 of 12 pushed changes were covered by a review; 1 blocking review overruled by the owner \(0 as a false positive, 1 as an accepted risk: 2026-12-01_0900_abc\.deepseek\.md until 2027-02-15\)/);
+    setTodayForTests("2027-02-16");
+    const lapsed = peerReview(root);
+    assert.notEqual(lapsed.status, "met");
+    assert.match(lapsed.evidence, /accepted risk past its end date or its limit, no longer counted as reviewed until it is fixed or renewed: 2026-12-01_0900_abc\.deepseek\.md until 2027-02-15/);
+    // A renewal is a later row for the same finding: it is the one in force.
+    add("OVERRULED.md", row("accepted risk until 2027-02-15: older books catch up") + "| 2026-12-01_0900_abc.deepseek.md | 2027-02-16 | check became a warning | accepted risk until 2027-04-30: renewed, two books left | «renew it» | the owner |\n");
+    assert.match(peerReview(root).evidence, /1 as an accepted risk: 2026-12-01_0900_abc\.deepseek\.md until 2027-04-30\)/);
+    // A recorded date in the future can't shorten the risk.
+    add("OVERRULED.md", "| 2026-12-01_0900_abc.deepseek.md | 2027-12-01 | check became a warning | accepted risk until 2027-12-02 | «keep it» | the owner |\n");
+    assert.match(peerReview(root).evidence, /until 2027-12-02 \(more than 90 days after it was recorded, or no recorded date: not counted/);
+    // No end date is no accepted risk; more than 90 days is named.
+    add("OVERRULED.md", row("accepted risk, no date"));
+    assert.match(peerReview(root).evidence, /no end date/);
+    setTodayForTests("2026-12-15");
+    add("OVERRULED.md", row("accepted risk until 2027-06-01"));
+    const long = peerReview(root);
+    assert.notEqual(long.status, "met");
+    assert.match(long.evidence, /until 2027-06-01 \(more than 90 days after it was recorded, or no recorded date: not counted/);
+    // A row with no date but the end date falls back to the date in the record's name.
+    add("OVERRULED.md", "| 2026-12-01_0900_abc.deepseek.md | check became a warning | accepted risk until 2099-01-01 | «keep it» | the owner |\n");
+    assert.match(peerReview(root).evidence, /until 2099-01-01 \(more than 90 days/);
+  } finally {
+    setTodayForTests(null);
+  }
+});
+
+test("configuration basics: a README is assessed (v0.5)", () => {
+  const root = repo({}, true);
+  assert.equal(configurationBasics(root).status, "met");
+  execFileSync("git", ["-C", root, "rm", "-q", "README.md"]);
+  execFileSync("git", ["-C", root, "commit", "-q", "-m", "no readme"]);
+  const r = configurationBasics(root);
+  assert.equal(r.status, "not-met");
+  assert.match(r.evidence, /no README at the root/);
+});
+
+test("development apart from production: a deployed entry file that was never committed is not met (v0.5)", () => {
+  const rules = "Development runs on my machine; production is the Worker. Ask me to confirm before you deploy.\n";
+  const ok = devApartFromProd(repo({ "AGENTS.md": rules, "wrangler.toml": 'name = "w"\nmain = "src/worker.js"\n', "src/worker.js": "export default {}\n" }));
+  assert.doesNotMatch(ok.evidence, /is not committed/);
+  const missing = devApartFromProd(repo({ "AGENTS.md": rules, "wrangler.toml": 'name = "w"\nmain = "src/worker.js"\n' }));
+  assert.equal(missing.status, "not-met");
+  assert.match(missing.evidence, /wrangler\.toml deploys src\/worker\.js, which is not committed/);
+  assert.doesNotMatch(devApartFromProd(repo({ "AGENTS.md": rules, "wrangler.toml": 'main = "dist/worker.js"\n' })).evidence, /is not committed/);
 });

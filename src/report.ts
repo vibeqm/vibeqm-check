@@ -104,17 +104,17 @@ export function parts(results: CheckResult[]): Parts {
 
 /** What the fact checks cover, said with every result so a level is not read as more than it is. */
 export const COVERAGE =
-  "This tool runs the fact checks of the 13 Level 2 gates (the README and the formatter configuration the specification also lists at Level 2 are not checked) and lists every Level 3 gate, checking about half of them from the repository (the rest need proof a person attaches); Levels 4 and 5 are not checked. The judgment questions, a second model and a countersignature are the rest of an assessment.";
+  "This tool runs the fact checks of the 13 Level 2 gates (a formatter, which the specification recommends at Level 2, is not checked) and lists every Level 3 gate, checking about half of them from the repository (the rest need proof a person attaches); Levels 4 and 5 are not checked. The judgment questions, a second model and a countersignature are the rest of an assessment.";
 
 export const PRIVACY =
-  "Read-only and private: this check changes no file in the repository (the tool writes only what you ask for: a report with --out, the starter files that init lists and you confirm, or the file numbers counts into) and sends nothing to us (no account, no telemetry). If the GitHub CLI is logged in, it asks GitHub, with your own login, for this repository's CI runs, pull requests and branch rules; --offline turns that off.";
+  "Read-only and private: this check changes no file in the repository (the tool writes only what you ask for: a report with --out, the starter files that init lists and you confirm, or the file `vibeqm-check numbers` writes, VibeQM/metrics/NUMBERS.md) and sends nothing to us (no account, no telemetry). If the GitHub CLI is logged in, it asks GitHub, with your own login, for this repository's CI runs, pull requests and branch rules; --offline turns that off.";
 
 /** The claim a scorecard carries (VQM_SPEC §13), with the progress profile at every level. */
 export function claim(results: CheckResult[], date: string): string {
   const { reached, next, at, open, inPlace } = parts(results);
   const counting = inPlace.map((r) => (r.progress ? `${r.gate.toLowerCase()} in place, ${r.progress.done} of ${r.progress.needed} ${r.progress.unit}` : `${r.gate.toLowerCase()} in place`));
   const profile = at.length && open.length ? `; Level ${next}: ${open.length} of ${at.length} items open${counting.length ? `, ${counting.join(", ")}` : ""}` : "";
-  return `VibeQM v${FRAMEWORK_VERSION} self-assessed: Level ${reached}, ${date}, vibeqm-check (fact checks only)${profile}`;
+  return `VibeQM v${FRAMEWORK_VERSION} self-checked: Level ${reached}${reached >= 4 ? ", provisional" : ""}, ${date}, vibeqm-check (fact checks only)${profile}`;
 }
 
 const plural = (n: number, s: string) => `${n} ${s}${n === 1 ? "" : "s"}`;
@@ -178,7 +178,7 @@ export function summary(repo: string, results: CheckResult[], date: string): str
   // The folder name, not the absolute path: a saved or shared report shouldn't carry
   // the person's account name (the terminal screen does the same).
   const { headline, lines } = lead(results, CTA_REPORT);
-  return [`# VibeQM self-assessment: ${basename(repo) || repo}, ${date}`, "", `_${PRIVACY}_`, "", `**${headline}**`, ...lines.map((l) => `\n${l}`), "", `_Claim: ${claim(results, date)}._`].join("\n");
+  return [`# VibeQM self-check: ${basename(repo) || repo}, ${date}`, "", `_${PRIVACY}_`, "", `**${headline}**`, ...lines.map((l) => `\n${l}`), "", `_Claim: ${claim(results, date)}._`].join("\n");
 }
 
 /** The results of the scan, for the person. */
