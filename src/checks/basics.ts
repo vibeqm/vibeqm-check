@@ -276,7 +276,10 @@ export function peerReview(root: string): CheckResult {
     });
   // The review is due when commits leave the machine, at a push or a pull request:
   // commits not pushed yet are not counted against the repository.
-  const unpushed = new Set((git(root, ["rev-list", "@{u}..HEAD"]) ?? "").split("\n").filter(Boolean));
+  // A new branch has no upstream yet: its commits that no remote branch holds are not pushed
+  // either. A repository with no remote at all keeps the old reading (every commit is due).
+  const hasRemoteBranches = !!(git(root, ["for-each-ref", "--count=1", "refs/remotes"]) ?? "").trim();
+  const unpushed = new Set((git(root, ["rev-list", "@{u}..HEAD"]) ?? (hasRemoteBranches ? git(root, ["rev-list", "HEAD", "--not", "--remotes"]) : null) ?? "").split("\n").filter(Boolean));
   const due = (c: { hash: string }) => !unpushed.has(c.hash);
   const need = "pull request reviews on a host this tool can't read need proof that every sampled change had a human peer review or an AI peer review by a model from a different company";
   if (!commits.length) return r(2, gate, "not-visible", need);
