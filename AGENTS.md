@@ -28,9 +28,9 @@ Notes for AI coding agents (and people) working on this repository.
   template. Wait for CI (`test-and-check`, `security`) to pass and every review thread
   to be resolved; merge with a merge commit (`gh pr merge --merge --delete-branch`)
   only after the person confirms in the session. Tag a release on `main` after the
-  merge, never before; the `release` workflow publishes to npm
-  (trusted publishing, no token) once the author approves the run; never run
-  `npm publish` yourself.
+  merge, never before; a version tag makes the `release`
+  workflow publish to npm (trusted publishing, no token), so push a version tag only
+  when the author asks for that release; never run `npm publish` yourself.
   On the maintainer's machine every push is peer reviewed by a model from another company
   and leaves a record in `reviews/push/`: commit that record to the same branch and push
   again (a push that only adds review records is not reviewed again) before opening or
