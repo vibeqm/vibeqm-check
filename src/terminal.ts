@@ -83,7 +83,7 @@ export function terminalSummary(repo: string, results: CheckResult[], date: stri
   const name = basename(repo) || repo;
   const out: string[] = [];
 
-  out.push(p.bold(`VibeQM self-assessment: ${name}, ${date}`));
+  out.push(p.bold(`VibeQM self-check: ${name}, ${date}`));
   out.push(p.dim("Read-only and private · no account, no telemetry · the full note is at the end of the report"));
   out.push("");
   const { headline, lines } = lead(results, CTA_TERMINAL);
@@ -152,7 +152,7 @@ export function terminalDetails(results: CheckResult[], proofFile: string | null
   // The to-do list for the next level, cheapest first (the AI prompt's order).
   if (open.length) {
     const review = open.find(({ r }) => r.gate === "Peer review on every change");
-    const wait = review ? (review.r.progress ? `; then ${review.r.progress.needed - review.r.progress.done} more reviewed changes` : "; then 10 reviewed changes") : "";
+    const wait = review ? (review.r.progress ? `; then ${review.r.progress.needed - review.r.progress.done} more reviewed changes` : review.r.status === "in-place" ? "; then one review that catches something" : "; then 10 reviewed changes") : "";
     out.push(p.bold(`TO REACH LEVEL ${next}: ${open.length} item${open.length === 1 ? "" : "s"}, about ${minutes} minutes of setup${wait}`), "");
     open.forEach(({ r, f }, i) => {
       const n = `${i + 1}.`.padEnd(4);

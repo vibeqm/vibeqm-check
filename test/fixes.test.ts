@@ -46,7 +46,7 @@ test("the agent prompt treats quoted repository text as data, not instructions",
 
 test("the report title names the folder, not the absolute path", () => {
   const md = markdown("/home/someone/projects/shop", [], "2026-10-13");
-  assert.match(md, /^# VibeQM self-assessment: shop, 2026-10-13$/m);
+  assert.match(md, /^# VibeQM self-check: shop, 2026-10-13$/m);
   assert.doesNotMatch(md, /\/home\/someone/);
 });
 

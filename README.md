@@ -1,6 +1,6 @@
 # vibeqm-check
 
-A free self-assessment for the **Vibe Quality Model (VibeQM)**: run it on a git
+A free self-check for the **Vibe Quality Model (VibeQM)**: run it on a git
 repository and it tells you the level the evidence supports, what is missing for
 the next one, and how to close each gap.
 
@@ -174,7 +174,7 @@ that caused it. The report appears on the run's summary page.
 ```yaml
 - uses: actions/checkout@v4
   with: { fetch-depth: 0 }      # the checks sample history
-- uses: vibeqm/vibeqm-check@v0.4.13
+- uses: vibeqm/vibeqm-check@v0.5.0
   with: { min-level: 2 }        # optional: fail the run below this level
 ```
 
@@ -189,7 +189,7 @@ runs the action on this repository, and the report is on each run's summary page
 ([Actions](https://github.com/vibeqm/vibeqm-check/actions/workflows/self-check.yml)).
 The latest report is committed as [`docs/SELF_ASSESSMENT.md`](docs/SELF_ASSESSMENT.md).
 
-As of 2026-11-16: **Level 2, self-assessed, all 13 gates met.** Peer review: every
+As of 2026-11-16: **Level 2, self-checked, all 13 gates met.** Peer review: every
 push since 2026-10-21 was reviewed by a model from another company (records in
 [`reviews/push/`](reviews/push/)); the gate needs 10 reviewed changes in a row because
 it looks for a habit of peer review, not a setup. `main` is protected for everyone,
@@ -201,7 +201,9 @@ passes. Planted-fault drills are in [`docs/DRILLS.md`](docs/DRILLS.md). Level 3 
 `vibeqm-check` is the scripted half of the VibeQM assessment procedure: the facts a command
 can establish. A formal VibeQM assessment adds judgment by two AI models from different
 companies, the lower result standing if they disagree, and a person's countersignature.
-A result is stated as **"VibeQM self-assessed: Level N"**, with the date and the assessor.
+The tool's own result is stated as **"VibeQM self-checked: Level N (fact checks only)"**;
+the countersigned result of the full procedure is stated as **"VibeQM assessed: Level N"**,
+with the date and the assessor.
 No official body stands behind the levels, and a VibeQM level is not equivalent to a
 level in any other model.
 

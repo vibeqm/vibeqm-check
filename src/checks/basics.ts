@@ -6,7 +6,7 @@ import { homedir } from "node:os";
 import { dirname, join } from "node:path";
 import { git } from "../git.js";
 import { hostTags, type MergedPr, mergedPullRequests } from "../host.js";
-import type { CheckResult } from "../types.js";
+import { type CheckResult, today } from "../types.js";
 
 /** The rules files coding agents read, at the repository root. */
 export const RULES_FILES = ["AGENTS.md", "CLAUDE.md", ".cursorrules", ".github/copilot-instructions.md", "GEMINI.md", ".windsurfrules"];
@@ -147,6 +147,36 @@ const VENDORS: [RegExp, string][] = [
 ];
 export const vendorOf = (s: string) => VENDORS.find(([re]) => re.test(s))?.[1];
 const REVIEW_PATH = /(^|\/)reviews?\/.+\.(md|txt)$/i;
+
+/** The ranges the push-review records name, with each record's file: a reviewed push. */
+export function pushRanges(root: string): { file: string; from: string; to: string }[] {
+  return tracked(root)
+    .filter((f) => REVIEW_PATH.test(f))
+    .flatMap((file) => {
+      const m = read(root, file).match(/push review · ([0-9a-f]{7,40})\.\.([0-9a-f]{7,40})/);
+      return m ? [{ file, from: m[1] as string, to: m[2] as string }] : [];
+    });
+}
+
+/** An owner's overrule of a blocking review (VQM_SPEC §4 rule 6): a false positive, or
+ * from v0.5 an accepted risk, whose row says "accepted risk … until YYYY-MM-DD" and
+ * stops counting once that date has passed (DEC-190). Every row naming the record must hold. */
+export function overruleOf(rows: string[], file: string): { kind: "false-positive" | "risk"; live: boolean; until?: string; long?: boolean } | null {
+  const name = file.split("/").pop() ?? file;
+  const mine = rows.filter((l) => l.startsWith("|") && l.includes(name));
+  if (!mine.length) return null;
+  const risks = mine.filter((l) => /accepted[- ]risk/i.test(l));
+  if (!risks.length) return { kind: "false-positive", live: true };
+  const ends = risks.map((l) => l.match(/until\s+(\d{4}-\d\d-\d\d)/i)?.[1]);
+  const until = ends.every(Boolean) ? (ends as string[]).sort()[0] : undefined;
+  // More than 90 days from the day it was recorded needs the standard to state that limit.
+  const long = risks.some((l) => {
+    const from = l.match(/\b(\d{4}-\d\d-\d\d)\b/)?.[1];
+    const to = l.match(/until\s+(\d{4}-\d\d-\d\d)/i)?.[1];
+    return !!from && !!to && (Date.parse(to) - Date.parse(from)) / 86_400_000 > 90;
+  });
+  return { kind: "risk", live: !!until && until >= today(), until, long };
+}
 const MIN_SINCE = 10; // changes after adoption before review coverage counts (framework v0.4.9, DEC-166: was 20)
 
 /** Peer review on every change. A change counts as reviewed when it carries a
@@ -173,18 +203,29 @@ export function peerReview(root: string): CheckResult {
   // A blocking finding is not a veto (VQM_SPEC §4 rule 6, DEC-180): a BLOCK record counts
   // when the owner's overrule, a row in a committed reviews/push/OVERRULED.md, names it.
   const overruleText = files.filter((f) => /(^|\/)reviews\/push\/OVERRULED\.md$/.test(f)).map((f) => read(root, f)).join("\n");
-  const overruledRow = (f: string) => {
-    const name = f.split("/").pop() ?? f;
-    return overruleText.split("\n").some((l) => l.startsWith("|") && l.includes(name));
-  };
+  const overruleRows = overruleText.split("\n");
   let overruledCount = 0;
+  const risks: string[] = [];
+  const expired: string[] = [];
+  // The reviewer has caught at least one thing (v0.5, DEC-190): a blocking review that a
+  // later passing review followed, a pull request sent back, or one planted fault caught.
+  const blocks: string[] = [];
+  const passes: string[] = [];
+  let pushReviews = 0;
   for (const f of reviewFiles) {
     const text = read(root, f);
     const push = text.match(/push review · ([0-9a-f]{7,40})\.\.([0-9a-f]{7,40})/);
     const model = text.match(/model: ([^·\n]+)/)?.[1] ?? "";
     const passed = /VERDICT:\s*PASS\s*$/.test(text.trimEnd());
-    const overruled = !passed && /VERDICT:\s*BLOCK\s*$/.test(text.trimEnd()) && overruledRow(f);
+    const blocked = !passed && /VERDICT:\s*BLOCK\s*$/.test(text.trimEnd());
+    const rule = blocked ? overruleOf(overruleRows, f) : null;
+    const overruled = !!rule?.live;
     if (overruled) overruledCount++;
+    if (rule?.kind === "risk") (rule.live ? risks : expired).push(`${f.split("/").pop()}${rule.until ? ` until ${rule.until}` : ", no end date"}${rule.long ? " (more than 90 days: the standard must state that limit)" : ""}`);
+    if (push) pushReviews++;
+    const name = f.split("/").pop() ?? f;
+    if (blocked && !rule) blocks.push(name);
+    if (passed) passes.push(name);
     if (push && vendorOf(model) && (passed || overruled)) {
       for (const h of (git(root, ["rev-list", `${push[1]}..${push[2]}`]) ?? "").split("\n").filter(Boolean)) pushPassed.set(h, vendorOf(model) as string);
     }
@@ -230,7 +271,7 @@ export function peerReview(root: string): CheckResult {
   const firstAt = commits.map((c) => c.reviewed && !c.recordsOnly).lastIndexOf(true);
   if (firstAt < 0) {
     const trailers = commits.filter((c) => c.trailer).length;
-    return r(2, gate, "not-visible", `${trailers ? `${trailers} of the last ${commits.length} commits carry a \`Reviewed-by:\` trailer, but none has a matching review record (a review file in the commit, or one naming it)` : `no reviewed changes found in the last ${commits.length} commits (a \`Reviewed-by:\` trailer plus a review record, or a reviewed pull request)`}; ${need}`);
+    return r(2, gate, "not-visible", `${trailers ? `${trailers} of the last ${commits.length} commits carry a \`Reviewed-by:\` trailer, but none has a matching review record (a review file in the commit, or one naming it)` : `no reviewed changes found in the last ${commits.length} commits (a \`Reviewed-by:\` trailer plus a review record, or a reviewed pull request)`}${expired.length ? `; accepted risk past its end date, no longer counted as reviewed until it is fixed or renewed: ${expired.slice(0, 3).join(", ")}` : ""}; ${need}`);
   }
   // One unreviewed pushed change after adoption restarts the count at the next
   // reviewed change (DEC-148): the gate names the change that broke the run, and the
@@ -243,15 +284,29 @@ export function peerReview(root: string): CheckResult {
     const broke = window[brokeAt];
     const resumed = window.slice(0, brokeAt).map((c) => c.reviewed && !c.recordsOnly).lastIndexOf(true);
     const note = `${broke.short} (${broke.date}${broke.trailer ? ", trailer but no review record" : ""})`;
-    if (resumed < 0) return r(2, gate, "not-met", `review began at ${commits[firstAt].short} (${commits[firstAt].date}), but the latest pushed change was not reviewed: ${note}; the count restarts at the next reviewed change`);
+    const gone = expired.length ? `; accepted risk past its end date, no longer counted as reviewed until it is fixed or renewed: ${expired.slice(0, 3).join(", ")}` : "";
+    if (resumed < 0) return r(2, gate, "not-met", `review began at ${commits[firstAt].short} (${commits[firstAt].date}), but the latest pushed change was not reviewed: ${note}; the count restarts at the next reviewed change${gone}`);
     startAt = resumed;
     restart = ` (restarted at ${window[resumed].short} after the unreviewed change ${note})`;
   }
   const first = commits[startAt];
   const since = commits.slice(0, startAt + 1).filter((c) => !c.recordsOnly && due(c));
   const waiting = commits.slice(0, startAt + 1).filter((c) => !c.recordsOnly && !due(c) && !c.reviewed).length;
-  const over = overruledCount ? `; ${overruledCount} blocking review${overruledCount > 1 ? "s" : ""} overruled by the owner as a false positive (reviews/push/OVERRULED.md; whether each overrule holds up is a judgment question)` : "";
+  const lapsed = expired.length ? `; accepted risk past its end date, no longer counted as reviewed until it is fixed or renewed: ${expired.slice(0, 3).join(", ")}` : "";
+  const over =
+    (overruledCount
+      ? `; ${overruledCount} blocking review${overruledCount > 1 ? "s" : ""} overruled by the owner${risks.length ? ` (${overruledCount - risks.length} as a false positive, ${risks.length} as an accepted risk: ${risks.slice(0, 3).join(", ")})` : " as a false positive"} (reviews/push/OVERRULED.md; whether each overrule holds up is a judgment question)`
+      : "") + lapsed;
+  // Records are named by date, so a later name is a later review.
+  const fixedBlock = blocks.find((b) => passes.some((p) => p > b));
+  const sentBack = (mergedPullRequests(root) ?? []).find((p) => p.reviews.some((v) => v.state === "CHANGES_REQUESTED" && v.author?.login && v.author.login !== p.author?.login));
+  const planted = files.find((f) => /planted/i.test(f) && /(^|\/)(reviews?|VibeQM)\//.test(f) && /\bcaught\b|VERDICT:\s*BLOCK/i.test(read(root, f)));
+  const caught = fixedBlock ? `the reviewer blocked ${blocks.length} of ${pushReviews} reviewed pushes, and a passing review followed (${fixedBlock})` : sentBack ? `a reviewer sent pull request #${sentBack.number} back for changes` : planted ? `a planted fault the reviewer caught (${planted})` : "";
   const head = `since review began (${first.short}, ${first.date})${restart}, ${since.length} of ${since.length} pushed changes were covered by a review${waiting ? ` (${waiting} not pushed yet, due at the next push)` : ""}${over}`;
+  if (since.length >= MIN_SINCE && !caught) {
+    // Ten passes from a reviewer never seen to object show a habit, not a review.
+    return r(2, gate, "in-place", `${head}; but the reviewer has not been seen to catch anything: the gate counts once one review has found something that was then fixed, or the reviewer has caught one planted fault (a record under reviews/planted/ ending in VERDICT: BLOCK)`);
+  }
   if (since.length < MIN_SINCE) {
     // Review is set up and every pushed change since has one: the gate is in place
     // and counts once 10 reviewed changes have followed adoption (ASSESSOR §2, DEC-087, DEC-166).
@@ -260,7 +315,7 @@ export function peerReview(root: string): CheckResult {
       progress: { done: since.length, needed: MIN_SINCE, unit: "reviewed changes" },
     };
   }
-  return r(2, gate, "met", `${head} (a push review, a reviewed pull request, or a trailer with a review record); earlier history is not claimed`);
+  return r(2, gate, "met", `${head} (a push review, a reviewed pull request, or a trailer with a review record); ${caught}; earlier history is not claimed`);
 }
 
 export function verificationTools(root: string): CheckResult {
@@ -473,6 +528,18 @@ export function devApartFromProd(root: string): CheckResult {
       : `no development and production environments named in the repository (in the rules file, the README or a note) or shown by config files${unfilled.length ? `: ${unfilled[0]}` : ""}`,
     confirm.length ? `confirmation before publishing live: ${confirm.slice(0, 2).join("; ")}` : `no rule that the agent publishes live only after the person confirms (a line in the rules file, or an ask or deny rule on publish commands in the agent's settings committed to the repository)${machineOnly.length ? `; found only in ${machineOnly[0]}, which other clones and CI don't have` : ""}`,
   ].join("; ");
+  // Whatever runs live has its source in the repository (v0.5, DEC-190). What the tool
+  // can read is a deploy configuration naming an entry file that was never committed;
+  // build output is not source, so a built path is left alone.
+  const unsourced = files
+    .filter((f) => /(^|\/)wrangler\.(toml|jsonc?)$/.test(f))
+    .flatMap((f) => {
+      const entry = read(root, f).match(/^\s*"?main"?\s*[=:]\s*"([^"]+)"/m)?.[1];
+      if (!entry || /(^|\/)(dist|build|out|\.output)\//.test(entry)) return [];
+      const p = join(dirname(f), entry);
+      return files.includes(p) ? [] : [`${f} deploys ${entry}, which is not committed`];
+    });
+  if (unsourced.length) return r(2, gate, "not-met", `${ev}; what runs live must have its source in the repository: ${unsourced.slice(0, 2).join("; ")}`);
   return r(2, gate, shownEnvs.length && confirm.length ? "met" : "not-met", ev);
 }
 
@@ -545,6 +612,10 @@ export function configurationBasics(root: string): CheckResult {
     if (lock) ok.push(`${manifest} → ${lock}`);
     else problems.push(`${manifest} has no committed lockfile`);
   }
+  // A README is assessed from v0.5; a formatter is recommended and not assessed (DEC-190).
+  const readme = files.find((f) => /^readme(\.(md|rst|txt|adoc))?$/i.test(f));
+  if (readme) ok.push(readme);
+  else problems.push("no README at the root of the repository");
   const tags = (git(root, ["tag", "--list"]) ?? "").split("\n").filter(Boolean);
   const remote = tags.length ? hostTags(root) : null;
   // Nothing released yet, said in the rules file or the README, needs no tag (DEC-147);

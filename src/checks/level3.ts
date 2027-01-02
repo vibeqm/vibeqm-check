@@ -217,6 +217,69 @@ export function aiBudget(root: string): CheckResult {
   return r3(gate, existsSync(vibeqm(root)) ? "not-met" : "not-visible", "no AI budget: a monthly or per-task limit, where it is enforced, and who is told when it is reached");
 }
 
+/** A Level 3 register kept as a Markdown record under VibeQM/ (framework v0.4.12, DEC-183):
+ * the file must name the register and hold the parts a bare heading would not. */
+function register(root: string, gate: string, name: RegExp, parts: [RegExp, string][], need: string, check: string): CheckResult {
+  const named = mdFiles(vibeqm(root)).filter((p) => name.test(p) || name.test(readFileSync(p, "utf8")));
+  const missing = (p: string) => parts.filter(([re]) => !re.test(readFileSync(p, "utf8"))).map(([, what]) => what);
+  const hit = named.find((p) => !missing(p).length);
+  if (hit) return r3(gate, "met", `${relative(root, hit)} (${check})`);
+  if (named.length) return r3(gate, "not-met", `${relative(root, named[0]!)} names it but does not state: ${missing(named[0]!).join("; ")}`);
+  return r3(gate, existsSync(vibeqm(root)) ? "not-met" : "not-visible", need);
+}
+
+export const accessRegister = (root: string) =>
+  register(
+    root,
+    "Access register",
+    /access[ _-]?register/i,
+    [
+      [/\b(second factor|two[- ]factor|2FA|MFA|passkey)\b/i, "the second factor people sign in with"],
+      [/\b(rotat\w*|expir\w*)\b/i, "how agent and CI keys expire or are rotated"],
+      [/\b(quarter\w*|review(ed)?\b[^\n]{0,40}\b20\d\d-\d\d-\d\d)/i, "the quarterly review, with its date"],
+    ],
+    "no access register: every person, AI agent, CI job and service account that can reach production, customer data or the release channel, with what each can do, reviewed every quarter",
+    "check it against the access the configuration shows: deploy keys, CI secrets, publish tokens, the agent's settings",
+  );
+
+export const vendorRegister = (root: string) =>
+  register(
+    root,
+    "Vendor register",
+    /vendor[ _-]?register/i,
+    [
+      [/\btrain\w*\b/i, "whether each service may train on the data"],
+      [/\b(SOC ?2|ISO ?27001|security report|no (independent )?report)\b/i, "each service's independent security report, or the reason there is none"],
+    ],
+    "no vendor register: every outside service that holds or receives the product's code or data, the AI companies first, with what reaches it, its security report and whether it may train on the data",
+    "check no service that receives code or data is missing",
+  );
+
+export const dataClassification = (root: string) =>
+  register(
+    root,
+    "Data classification and retention",
+    /data[ _-]?classification|classification and retention/i,
+    [
+      [/\b(retain\w*|retention|kept for|keeps? no)\b/i, "how long each kind of data is kept"],
+      [/\b(delet\w*|eras\w*|keeps? no)\b/i, "how it is deleted"],
+      [/\b(encrypt\w*|keeps? no)\b/i, "that confidential and personal data are encrypted in transit and at rest"],
+    ],
+    "no data classification: the kinds of data the product keeps, where each lives, how long it is kept and how it is deleted; or a statement that it keeps none",
+    "check the code keeps no data the classification doesn't name",
+  );
+
+export function securityContact(root: string): CheckResult {
+  const gate = "Security contact";
+  const files = (git(root, ["ls-files", "--", "SECURITY.md", ".github/SECURITY.md", "docs/SECURITY.md"]) ?? "").split("\n").filter(Boolean);
+  for (const f of files) {
+    const text = readFileSync(join(root, f), "utf8");
+    if (/[\w.+-]+@[\w-]+\.[\w.-]+|https?:\/\/\S+|security advisor/i.test(text)) return r3(gate, "met", `${f} says how to report a vulnerability (where the product has customers, check it says how fast they are told about an incident)`);
+    return r3(gate, "not-met", `${f} gives no address, link or advisory form to report a vulnerability to`);
+  }
+  return r3(gate, "not-met", "no SECURITY.md (at the root, in .github/ or in docs/) saying how to report a vulnerability");
+}
+
 const notVisible = (gate: string, need: string) => (_root: string) => r3(gate, "not-visible", need);
 
 export const level3 = [
@@ -236,6 +299,10 @@ export const level3 = [
   notVisible("Gates proven", "needs a record of each automated Level 2–3 check catching a planted fault; attach proof"),
   dataBoundary,
   aiBudget,
+  accessRegister,
+  vendorRegister,
+  dataClassification,
+  securityContact,
   notVisible("Guardrail changes approved", "every change to rules files, hooks, CI configuration and agent settings needs a person's approval; attach proof"),
   notVisible("Agent plug-ins and tools", "outside plug-ins, tool servers and skills must be pinned (to a commit hash or checksum where the source offers one) and added as high-risk changes; attach proof"),
   notVisible("Parallel agents and rollback", "agents on separate branches through the same checks, and a tried rollback; attach proof"),

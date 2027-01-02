@@ -114,7 +114,7 @@ export function claim(results: CheckResult[], date: string): string {
   const { reached, next, at, open, inPlace } = parts(results);
   const counting = inPlace.map((r) => (r.progress ? `${r.gate.toLowerCase()} in place, ${r.progress.done} of ${r.progress.needed} ${r.progress.unit}` : `${r.gate.toLowerCase()} in place`));
   const profile = at.length && open.length ? `; Level ${next}: ${open.length} of ${at.length} items open${counting.length ? `, ${counting.join(", ")}` : ""}` : "";
-  return `VibeQM v${FRAMEWORK_VERSION} self-assessed: Level ${reached}, ${date}, vibeqm-check (fact checks only)${profile}`;
+  return `VibeQM v${FRAMEWORK_VERSION} self-checked: Level ${reached}${reached >= 4 ? ", provisional" : ""}, ${date}, vibeqm-check (fact checks only)${profile}`;
 }
 
 const plural = (n: number, s: string) => `${n} ${s}${n === 1 ? "" : "s"}`;
@@ -178,7 +178,7 @@ export function summary(repo: string, results: CheckResult[], date: string): str
   // The folder name, not the absolute path: a saved or shared report shouldn't carry
   // the person's account name (the terminal screen does the same).
   const { headline, lines } = lead(results, CTA_REPORT);
-  return [`# VibeQM self-assessment: ${basename(repo) || repo}, ${date}`, "", `_${PRIVACY}_`, "", `**${headline}**`, ...lines.map((l) => `\n${l}`), "", `_Claim: ${claim(results, date)}._`].join("\n");
+  return [`# VibeQM self-check: ${basename(repo) || repo}, ${date}`, "", `_${PRIVACY}_`, "", `**${headline}**`, ...lines.map((l) => `\n${l}`), "", `_Claim: ${claim(results, date)}._`].join("\n");
 }
 
 /** The results of the scan, for the person. */

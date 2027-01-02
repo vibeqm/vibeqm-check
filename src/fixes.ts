@@ -50,6 +50,9 @@ const NEEDS: Record<string, Needs> = {
   "Risk classes and peer review by risk": "answer",
   "Data boundary": "answer",
   "AI budget": "answer",
+  "Access register": "answer",
+  "Vendor register": "answer",
+  "Data classification and retention": "answer",
   "Guardrail changes approved": "host",
   "Reviewer proven": "answer",
   "Service-bound items (applicability)": "answer",
@@ -99,8 +102,9 @@ const FIXES: Record<string, (r: CheckResult) => FixBody> = {
       "Ask the person one question, with the options: (a) no code leaves this machine: an open-weight model from another company, run here with Ollama (Qwen, Gemma, gpt-oss), limited by the hardware; (b) code may leave the machine: a free cloud route, simplest Google's Gemini API free tier (the person creates a key in Google AI Studio and puts it in an environment variable, for example `GEMINI_API_KEY`, that the hook reads; you never read or print the key; on the free tier Google may use what is sent to improve its products), or Ollama's cloud free tier, or GitHub Models with the person's GitHub login; (c) on a team, a person other than the author reviews each pull request. A chat subscription (ChatGPT, Gemini, Claude) gives no API a hook can call. Free limits change often: check the provider's page.",
       "Easiest for one developer: a pre-push hook that sends the outgoing range (`git diff @{u}..HEAD`) to the reviewing model, writes the answer to `reviews/push/<date>_<sha>.md` with a first line `<!-- push review · <from>..<to> -->`, a line naming the model, and a last line `VERDICT: PASS` or `VERDICT: BLOCK`, and refuses the push on BLOCK. Commit the record with your next change.",
       "Give the reviewer the context it needs, so it blocks only on what it can point to: send configuration files (JSON, YAML, TOML, hooks, agent settings, CI) whole after their diff, since a diff shows only a few lines and a deny rule shown without its `\"deny\": [` line can be read as a grant; and tell it, in its prompt, to write a doubt under QUESTIONS instead of blocking on it. Check it on a known false positive too: a change it must pass.",
-      "A BLOCK is a finding, not a veto (VQM_SPEC §4 rule 6). When the review blocks, read it and tell the person whether you think the finding is right or a false positive, and why. If it is right, fix it. If the person decides it is a false positive, they overrule it on the record: a row in `reviews/push/OVERRULED.md` naming the review file, the finding, why it is a false positive, their decision in their own words and who decided, committed with the review record (`git add reviews/push`); the hook then lets that change through, and vibeqm-check counts it as reviewed. Never overrule on your own, and never ask the reviewer again about the same unchanged change: a second asking is not a review. Init's `.claude/settings.json` asks the person before any edit of that file and denies every shell command that names it.",
+      "A BLOCK is a finding, not a veto (VQM_SPEC §4 rule 6). When the review blocks, read it and tell the person whether you think the finding is right or a false positive, and why. If it is right, fix it. If the person decides it is a false positive, or that the finding is right and they accept the risk, they overrule it on the record: a row in `reviews/push/OVERRULED.md` naming the review file, the finding, which of the two it is and why, their decision in their own words and who decided, committed with the review record (`git add reviews/push`); the hook then lets that change through, and vibeqm-check counts it as reviewed. An accepted risk says so in its row, with an end date: `accepted risk until YYYY-MM-DD`, 90 days away at most unless the standard states another limit; at that date it is fixed or renewed in a new row, and until then the change stops counting as reviewed. Never overrule on your own, and never ask the reviewer again about the same unchanged change: a second asking is not a review. Init's `.claude/settings.json` asks the person before any edit of that file and denies every shell command that names it.",
       "On a team: an approving pull request review by someone other than its author.",
+      "The reviewer must be seen to catch something (v0.5): a blocking review that you fixed and that then passed counts, and so does a pull request sent back for changes. If ten reviews have passed and none ever objected, plant one fault: on a throwaway branch make a known-bad change (weaken a test, or add a fake key), run the review on it, keep the record as `reviews/planted/<date>.md` ending in `VERDICT: BLOCK`, and delete the branch. Never plant a fault in a change that will be merged.",
       "Once the review runs, the gate reads In place and counts after 10 reviewed changes: the count looks for a habit, not a setup, so your next pushes are the evidence. One pushed change without a review restarts the count, and the hook is per clone: enable it on every machine you push from.",
       PROOF("Peer review on every change"),
     ],
@@ -140,6 +144,7 @@ const FIXES: Record<string, (r: CheckResult) => FixBody> = {
   "Configuration basics": (r) => ({
     why: "Tags say exactly what is running; lockfiles make builds repeatable; committed secrets are leaked secrets.",
     steps: [
+      "Add a README at the root if there is none: what the project is, how to run it and how to run its checks.",
       "Commit the lockfile for every dependency manifest.",
       /no release tags/.test(r.evidence)
         ? "If nothing is released yet, say so in the rules file or the README (\"nothing is live yet\"): no tag is needed until the first release. Otherwise tag the releases that exist (for example `git tag v1.2.0`) and push the tags; never tag a milestone that labels nothing."
@@ -293,6 +298,8 @@ const FIXES: Record<string, (r: CheckResult) => FixBody> = {
       : [
       "Find the project's real test or build command (package.json scripts, Makefile, pyproject, etc.).",
       "Add `.githooks/pre-commit` that runs it and exits non-zero on failure; `chmod +x` it; run `git config core.hooksPath .githooks`.",
+      "From v0.5 the latest checks on the main branch must be passing: if the gate says they are failing, fix the main branch first. Only the person can excuse it, with a line in `VibeQM/tailoring/TAILORING.md` naming the checks on main, the reason and `until YYYY-MM-DD`.",
+      "If one person pushes straight to the main branch through the hook, every blocking check CI runs (tests, lint, the security scan) also runs in the hook: a check that runs only on the host runs after the change has landed.",
       "If the repo has CI, also make that check required for merging on the host. On GitHub, required checks on a private repository need a paid plan (Pro or Team); on the free plan, rely on the blocking hook plus a CI job that fails loudly, and say so in the rules file.",
       "Commit the hook so other clones get it, and mention `git config core.hooksPath .githooks` in the rules file: the setting is local to each clone, so a fresh clone has no gate until someone runs it.",
       "Testing the working tree is faster than stashing unstaged work to test only what is staged, and a stash can disturb another agent session in the same checkout. If you choose the working tree, say so in the hook, and let CI check exactly what was pushed.",
@@ -305,6 +312,7 @@ const FIXES: Record<string, (r: CheckResult) => FixBody> = {
     steps: [
       "Add to the rules file: one change per commit, under 400 changed lines; split larger work into steps that each pass the checks.",
       "This gate measures history, so it improves as new commits land; don't rewrite history to pass it.",
+      "Keep each push small too: a reviewed push of more than 1,000 changed lines is named as a warning, because a review of that much at once is less reliable. Push finished steps as you go.",
     ],
     verify: "Rerun after the next batch of commits.",
     minutes: 5,
@@ -322,6 +330,7 @@ const FIXES: Record<string, (r: CheckResult) => FixBody> = {
     why: "An agent can't be accountable. Every change needs a named human owner.",
     steps: [
       "Make commits under the human owner's git identity (`git config user.name` / `user.email`), with the agent named in a trailer instead.",
+      "A bot's commits (dependency updates) have an owner when a person approves or merges their pull request: merge them through a pull request, never straight to the main branch.",
     ],
     verify: RERUN,
     minutes: 5,
@@ -483,6 +492,42 @@ const FIXES: Record<string, (r: CheckResult) => FixBody> = {
     ],
     verify: RERUN,
     minutes: 10,
+  }),
+  "Access register": () => ({
+    why: "An AI agent's key is access like anyone's. Access nobody listed is access nobody reviews or removes.",
+    steps: [
+      "List, from the repository's configuration, every person, AI agent, CI job and service account that can reach production, customer data or the release channel (a package registry, an app store, a publishing account): deploy keys, CI secrets by name, publish tokens, the agent's settings and tool servers. Names and scopes only; never open a secret's value.",
+      "Ask the person to confirm the list, the second factor people sign in with, and how often agent and CI keys expire or are rotated.",
+      "Write `VibeQM/ACCESS_REGISTER.md`: who, what each can do and why, the second factor, the rotation schedule, and a dated review every quarter saying what was removed.",
+    ],
+    verify: RERUN,
+    minutes: 20,
+  }),
+  "Vendor register": () => ({
+    why: "Every outside service that receives your code or data is part of your product's risk, the AI companies first.",
+    steps: [
+      "List every outside service that holds or receives the code or data, the AI companies first (the models, tool servers, analytics, logging and error services the configuration shows).",
+      "For each, write in `VibeQM/VENDOR_REGISTER.md`: what reaches it, its independent security report (a SOC 2 report or an equivalent) or the reason there is none, and whether it may train on the data. Ask the person where you can't read it from the provider's terms.",
+    ],
+    verify: RERUN,
+    minutes: 20,
+  }),
+  "Data classification and retention": () => ({
+    why: "You can't protect or delete data you never named.",
+    steps: [
+      "Read what the code stores and write `VibeQM/DATA_CLASSIFICATION.md`: the kinds of data the product keeps (public, internal, confidential, personal), where each lives, how long it is kept, how it is deleted, and that confidential and personal data are encrypted in transit and at rest. If the product keeps none, say so in that file.",
+      "Ask the person to confirm the retention periods: they are promises.",
+    ],
+    verify: RERUN,
+    minutes: 15,
+  }),
+  "Security contact": () => ({
+    why: "Someone who finds a hole needs a door to knock on before they post it in public.",
+    steps: [
+      "Add `SECURITY.md` at the root: how to report a vulnerability (an address, or the host's private advisory form) and, where the product has customers, how and how fast they are told about an incident that affects their data.",
+    ],
+    verify: RERUN,
+    minutes: 5,
   }),
   "Guardrail changes approved": () => ({
     why: "An agent that can rewrite its own rules, hooks or CI can switch off the checks that hold it.",

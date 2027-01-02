@@ -4,7 +4,7 @@ import { mkdirSync, mkdtempSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { test } from "node:test";
-import { aiBudget, changeTrailers, lessonsRecorded, provenance, rulesShort } from "../src/checks/level3.js";
+import { accessRegister, aiBudget, changeTrailers, dataClassification, lessonsRecorded, provenance, rulesShort, securityContact, vendorRegister } from "../src/checks/level3.js";
 import { applyProofs, findProofFile, loadProofs } from "../src/proof.js";
 import type { CheckResult } from "../src/types.js";
 
@@ -122,4 +122,35 @@ test("AI budget: met when VibeQM/ states one, not met when it only names a budge
   writeFileSync(join(root, "VibeQM", "AI_BUDGET.md"), "# AI budget\nThe AI budget is $50 a month, capped in the provider console; the owner is emailed at 80%.\n");
   assert.equal(aiBudget(root).status, "met");
   assert.equal(aiBudget(mkdtempSync(join(tmpdir(), "vqm-"))).status, "not-visible");
+});
+
+test("the four Level 3 records of framework v0.4.12: a bare heading is not a register", () => {
+  const root = repo();
+  const write = (f: string, text: string) => {
+    mkdirSync(join(root, "VibeQM"), { recursive: true });
+    writeFileSync(join(root, f), text);
+    execFileSync("git", ["-C", root, "add", "-A"]);
+    execFileSync("git", ["-C", root, "commit", "-q", "-m", f]);
+  };
+  assert.equal(accessRegister(root).status, "not-visible"); // no VibeQM/ yet
+  write("VibeQM/ACCESS_REGISTER.md", "# Access register\n");
+  const bare = accessRegister(root);
+  assert.equal(bare.status, "not-met");
+  assert.match(bare.evidence, /names it but does not state: the second factor people sign in with; how agent and CI keys expire or are rotated; the quarterly review/);
+  write("VibeQM/ACCESS_REGISTER.md", "# Access register\n\nAda: publishes to npm, signs in with a passkey. The CI token is rotated every 90 days.\nReviewed every quarter; last review 2026-12-01, nothing removed.\n");
+  assert.equal(accessRegister(root).status, "met");
+
+  assert.equal(vendorRegister(root).status, "not-met");
+  write("VibeQM/VENDOR_REGISTER.md", "# Vendor register\n\nAnthropic: receives the code. SOC 2 report on request. Does not train on it.\n");
+  assert.equal(vendorRegister(root).status, "met");
+
+  assert.equal(dataClassification(root).status, "not-met");
+  write("VibeQM/DATA_CLASSIFICATION.md", "# Data classification and retention\n\nThe tool keeps no data: it reads a repository and writes a report.\n");
+  assert.equal(dataClassification(root).status, "met");
+
+  assert.equal(securityContact(root).status, "not-met");
+  write("SECURITY.md", "# Security\n\nWe take security seriously.\n");
+  assert.match(securityContact(root).evidence, /gives no address, link or advisory form/);
+  write("SECURITY.md", "# Security\n\nReport a vulnerability through https://example.com/security/advisories/new\n");
+  assert.equal(securityContact(root).status, "met");
 });

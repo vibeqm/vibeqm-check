@@ -35,6 +35,25 @@ function once<T>(key: string, f: () => T): T {
   return cache.get(key) as T;
 }
 
+/** For tests: what the host would answer for this repository, without calling it. */
+export function prime(root: string, answers: { runs?: Run[] | null; prs?: MergedPr[] | null }): void {
+  if ("runs" in answers) cache.set(`runs:${root}`, answers.runs);
+  if ("prs" in answers) cache.set(`prs:${root}`, answers.prs);
+}
+
+/** The newest finished run of each workflow on the default branch (a cancelled, skipped
+ * or still-running run says nothing); null when the host can't be read. */
+export function latestRuns(root: string): Run[] | null {
+  const runs = defaultBranchRuns(root);
+  if (!runs) return null;
+  const latest = new Map<string, Run>();
+  for (const x of runs) {
+    if (!["success", "failure", "timed_out", "startup_failure"].includes(x.conclusion)) continue;
+    if (!latest.has(x.workflowName)) latest.set(x.workflowName, x);
+  }
+  return [...latest.values()];
+}
+
 /** The default branch's recent CI runs, newest first; null when the host can't be read. */
 export function defaultBranchRuns(root: string): Run[] | null {
   return once(`runs:${root}`, () => {
@@ -49,13 +68,25 @@ export interface MergedPr {
   number: number;
   mergedAt: string;
   author: { login: string } | null;
+  mergedBy?: { login: string; is_bot?: boolean } | null;
+  mergeCommit?: { oid: string } | null;
   reviews: { author: { login: string } | null; state: string }[];
   commits: { oid: string }[];
 }
 
 /** Recently merged pull requests with their reviews and commits; null when unreadable. */
 export function mergedPullRequests(root: string): MergedPr[] | null {
-  return once(`prs:${root}`, () => gh<MergedPr[]>(root, ["pr", "list", "--state", "merged", "--limit", "100", "--json", "number,mergedAt,author,reviews,commits"]));
+  return once(`prs:${root}`, () => {
+    // 45, not 100: GitHub refuses a query that could return more than 500,000 nodes, and
+    // with commits and their authors 50 pull requests already ask for 510,050. At 100 this
+    // call failed on every repository, so pull request reviews were never read (found 2027-01-02).
+    const prs = gh<MergedPr[]>(root, ["pr", "list", "--state", "merged", "--limit", "45", "--json", "number,mergedAt,author,reviews,commits"]);
+    if (!prs) return null;
+    // Who merged each one is asked apart: one query for everything exceeds the host's node limit.
+    const merges = gh<Pick<MergedPr, "number" | "mergedBy" | "mergeCommit">[]>(root, ["pr", "list", "--state", "merged", "--limit", "45", "--json", "number,mergedBy,mergeCommit"]) ?? [];
+    const by = new Map(merges.map((m) => [m.number, m]));
+    return prs.map((p) => ({ ...p, mergedBy: by.get(p.number)?.mergedBy ?? null, mergeCommit: by.get(p.number)?.mergeCommit ?? null }));
+  });
 }
 
 export interface BranchRules {
