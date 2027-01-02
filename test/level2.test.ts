@@ -94,6 +94,8 @@ test("checks before merge: a hook that runs a check counts; `exit 0` does not; C
     const excused = checksBeforeMerge(root);
     assert.equal(excused.status, "met");
     assert.match(excused.evidence, /excused by the owner's dated exception \(VibeQM\/tailoring\/TAILORING\.md, until 2027-01-31\)/);
+    setTodayForTests("2027-01-05"); // before the day it says it was decided: not an exception yet
+    assert.equal(checksBeforeMerge(root).status, "not-met");
     setTodayForTests("2027-02-01");
     const red = checksBeforeMerge(root);
     assert.equal(red.status, "not-met");

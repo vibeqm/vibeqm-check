@@ -572,7 +572,7 @@ export function devApartFromProd(root: string): CheckResult {
     .flatMap((f) => {
       const entry = read(root, f).match(/^\s*"?main"?\s*[=:]\s*"([^"]+)"/m)?.[1];
       if (!entry || /(^|\/)(dist|build|out|\.output)\//.test(entry)) return [];
-      const p = join(dirname(f), entry);
+      const p = join(dirname(f), entry).replace(/\\/g, "/"); // git lists paths with "/", on Windows too
       return files.includes(p) ? [] : [`${f} deploys ${entry}, which is not committed`];
     });
   if (unsourced.length) return r(2, gate, "not-met", `${ev}; what runs live must have its source in the repository: ${unsourced.slice(0, 2).join("; ")}`);

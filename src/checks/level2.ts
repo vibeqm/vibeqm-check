@@ -178,8 +178,9 @@ function mainException(root: string): string | null {
       const cells = line.split("|").map((c) => c.trim()).filter(Boolean);
       const until = line.match(/until\s+(\d{4}-\d\d-\d\d)/i)?.[1];
       // Who decided and when, said as such: "decided by NAME, YYYY-MM-DD".
-      const decided = cells.some((c) => /\bdecided by\s+\S[^,|]*,\s*\d{4}-\d\d-\d\d\b/i.test(c));
-      if (cells.length >= 4 && decided && until && until >= today()) return `${f}, until ${until}`;
+      const decided = cells.map((c) => c.match(/\bdecided by\s+\S[^,|]*,\s*(\d{4}-\d\d-\d\d)\b/i)?.[1]).find(Boolean);
+      // A decision dated in the future, or after the exception ends, records nothing.
+      if (cells.length >= 4 && decided && until && decided <= today() && decided <= until && until >= today()) return `${f}, until ${until}`;
     }
   }
   return null;
